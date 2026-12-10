@@ -1,3 +1,9 @@
+## [0.1.0](https://github.com/joutio/joutio-web-console/compare/v0.0.1...v0.1.0) (2026-12-10)
+
+### Features
+
+* follow the ADR 0004 admin surface of the BFF and @joutio/client 0.6.0 ([696123b](https://github.com/joutio/joutio-web-console/commit/696123b1eec4e2bf87d9bc34f9d286438cfecdae))
+
 ## [0.0.1](https://github.com/joutio/joutio-web-console/compare/v0.0.0...v0.0.1) (2026-12-02)
 
 ### Bug Fixes
