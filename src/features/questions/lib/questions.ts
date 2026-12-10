@@ -1,12 +1,14 @@
 import {
   catalogCommand,
   catalogCreation,
+  readCatalog,
+  type ReadParams,
+  type ReadResult,
   type SearchResponse,
 } from "@joutio/client"
 
 import { bffApi } from "@/lib/bff-api"
-import { ENDPOINTS } from "@/lib/endpoints"
-import { sendCommand } from "@/lib/joutio"
+import { bffHttp, sendCommand } from "@/lib/joutio"
 
 export type QuestionStatus =
   "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ARCHIVED"
@@ -52,33 +54,9 @@ export interface SnapshotView {
 }
 
 /** Question servie par theme (`EditorQuestion`) : le nom du sujet est composé par la console (`topic`). */
-export interface QuestionEditorResponse {
-  questionId: string
-  topicId: string
-  contents: QuestionContentsView
-  correctAnswer: QuestionChoice
-  imageUrl: string | null
-  status: QuestionStatus
-  difficulty: QuestionDifficulty | null
-  suspended: boolean
-  suspensionReason: QuestionSuspensionReason | null
-  suspensionNote: string | null
-  suspendedAt: string | null
-  reinstatedAt: string | null
-  archived: boolean
-  archiveNote: string | null
-  archivedAt: string | null
-  restoredAt: string | null
-  openReportCount: number
-  totalReportCount: number
-  lastReportedAt: string | null
-  createdAt: string
-  updatedAt: string
-  creatorId: string
-  rejectionReason: string | null
-}
+export type QuestionEditorResponse = ReadResult<"admin-question">["question"]
 
-export interface AdminQuestionView extends QuestionEditorResponse {
+export type AdminQuestionView = QuestionEditorResponse & {
   topic: TopicRef
 }
 
@@ -87,37 +65,19 @@ export interface AdminQuestionSummaryView extends AdminQuestionView {
 }
 
 /** Signalement vu par l'équipe du sujet (`TeamQuestionReport` de theme). */
-export interface TeamQuestionReport {
-  reportId: string
-  reasons: QuestionReportReason[]
-  comment: string | null
-  /** Langue dans laquelle la partie a été jouée. */
-  language: Language
-  snapshot: SnapshotView
-  status: QuestionReportStatus
-  createdAt: string
-  reviewedAt: string | null
-  resolutionNote: string | null
-}
+export type TeamQuestionReport = StaffQuestionReport["report"]
 
 /** Signalement servi par theme (`StaffQuestionReport`), avec le signalant et le relecteur réservés à l'administration. */
-export interface StaffQuestionReport {
-  reporterId: string
-  reviewedBy: string | null
-  report: TeamQuestionReport
-}
+export type StaffQuestionReport = AdminQuestionDossier["reports"][number]
 
-export interface AdminQuestionReportView extends TeamQuestionReport {
+export type AdminQuestionReportView = TeamQuestionReport & {
   reporterId: string
   reporterPseudonym: string | null
   reviewedBy: string | null
 }
 
 /** Dossier servi par theme (`StaffQuestionDetail`). */
-export interface AdminQuestionDossier {
-  question: QuestionEditorResponse
-  reports: StaffQuestionReport[]
-}
+export type AdminQuestionDossier = ReadResult<"admin-question">
 
 export interface AdminQuestionDetailView {
   question: AdminQuestionView
@@ -125,44 +85,13 @@ export interface AdminQuestionDetailView {
 }
 
 /** Sujet des filtres et de la création (`StaffTopicOption` de theme). */
-export interface AdminTopicOptionView {
-  topicId: string
-  names: Partial<Record<Language, string>>
-  status: "DRAFT" | "PUBLISHED"
-  /** Questions approuvées. */
-  approvedQuestions: number
-  /** Badge « Officiel ». */
-  official: boolean
-  /** Fermé par la modération. */
-  closed: boolean
-}
+export type AdminTopicOptionView = ReadResult<"admin-question-topics">[number]
 
-export interface QuestionReportSummaryView {
-  openReports: number
-  reportedQuestions: number
-  suspendedQuestions: number
-  archivedQuestions: number
-}
+export type QuestionReportSummaryView = ReadResult<"admin-question-report-stats">
 
-export interface QuestionListParams {
-  q?: string
-  topicId?: string
-  status?: QuestionStatus
-  difficulty?: QuestionDifficulty
-  reportedOnly?: boolean
-  sort?: QuestionAdminSort
-  page?: number
-  size?: number
-}
+export type QuestionListParams = ReadParams<"admin-questions">
 
-export interface QuestionQueueParams {
-  status?: QuestionReportQueue
-  topicId?: string
-  suspended?: boolean
-  sort?: QuestionReportSort
-  page?: number
-  size?: number
-}
+export type QuestionQueueParams = ReadParams<"admin-question-reports">
 
 export interface ResolveQuestionReportsInput {
   resolution: QuestionReportResolution
@@ -217,7 +146,7 @@ const dismissQuestionReport = catalogCommand("dismiss-question-report")
 const note = (value?: string) => value?.trim() || null
 
 const detail = (questionId: string): Promise<AdminQuestionDossier> =>
-  bffApi.get<AdminQuestionDossier>(ENDPOINTS.bff.questions.detail(questionId))
+  readCatalog(bffHttp, "admin-question", { questionId })
 
 /** Le BFF retrouve le fil (question × signalant) depuis l'id du signalement. */
 const resolveReport = (
@@ -273,7 +202,7 @@ const answersOf = (answers: Record<QuestionChoice, string>) =>
 
 const sameContent = (
   content: QuestionContentEdit,
-  original: QuestionContentView
+  original: QuestionEditorResponse["contents"][string]
 ) =>
   content.text === original.text &&
   QUESTION_CHOICES.every(
@@ -316,27 +245,18 @@ export const questionsService = {
   list: (
     params: QuestionListParams
   ): Promise<SearchResponse<QuestionEditorResponse>> =>
-    bffApi.get<SearchResponse<QuestionEditorResponse>>(
-      ENDPOINTS.bff.questions.list,
-      {
-        params: { ...params, reportedOnly: params.reportedOnly || undefined },
-      }
-    ),
+    readCatalog(bffHttp, "admin-questions", {
+      ...params,
+      reportedOnly: params.reportedOnly || undefined,
+    }),
   queue: (
     params: QuestionQueueParams
   ): Promise<SearchResponse<QuestionEditorResponse>> =>
-    bffApi.get<SearchResponse<QuestionEditorResponse>>(
-      ENDPOINTS.bff.questions.reports,
-      {
-        params: { ...params },
-      }
-    ),
+    readCatalog(bffHttp, "admin-question-reports", params),
   summary: (): Promise<QuestionReportSummaryView> =>
-    bffApi.get<QuestionReportSummaryView>(
-      ENDPOINTS.bff.questions.reportSummary
-    ),
+    readCatalog(bffHttp, "admin-question-report-stats", {}),
   topics: (): Promise<AdminTopicOptionView[]> =>
-    bffApi.get<AdminTopicOptionView[]>(ENDPOINTS.bff.questions.topics),
+    readCatalog(bffHttp, "admin-question-topics", {}),
   detail,
   /** `create-question` ; un administrateur crée en staff, hors limites du plan. */
   create: async (

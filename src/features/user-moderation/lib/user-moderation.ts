@@ -1,8 +1,12 @@
-import { catalogCommand, type SearchResponse } from "@joutio/client"
+import {
+  catalogCommand,
+  readCatalog,
+  type ReadParams,
+  type ReadResult,
+  type SearchResponse,
+} from "@joutio/client"
 
-import { bffApi } from "@/lib/bff-api"
-import { ENDPOINTS } from "@/lib/endpoints"
-import { sendCommand } from "@/lib/joutio"
+import { bffHttp, sendCommand } from "@/lib/joutio"
 
 export type AccountStatus = "ACTIVE" | "SUSPENDED" | "DELETED"
 
@@ -34,49 +38,20 @@ export type UserReportQueue = "OPEN" | "ALL"
 export type UserReportSort = "RECENT_REPORT" | "MOST_REPORTS"
 export type SuspensionReinstatementReason = "MANUAL" | "EXPIRED"
 
-export interface UserReportSnapshotView {
-  pseudonym: string | null
-  avatarOptions: string | null
-}
+export type UserReportSnapshotView = UserReport["snapshot"]
 
 /** Signalement servi par identity ; le pseudonyme du signalant est composé par la console (`profile`). */
-export interface UserReport {
-  reportId: string
-  /** Fil signalant × joueur signalé : cible de `resolve-user-report`. */
-  threadId: string
-  targetUserId: string
-  reporterId: string
-  reasons: UserReportReason[]
-  comment: string | null
-  context: UserReportContext
-  gameId: string | null
-  snapshot: UserReportSnapshotView
-  status: UserReportStatus
-  createdAt: string
-  reviewedBy: string | null
-  reviewedAt: string | null
-  resolutionNote: string | null
-}
+export type UserReport = AdminUserDetail["reports"][number]
 
-export interface AdminUserReportView extends UserReport {
+export type AdminUserReportView = UserReport & {
   reporterPseudonym: string | null
 }
 
 /** Ligne de joueur servie par identity (`AdminUser` : compte et compteurs de signalements). */
-export interface AdminUserRow {
-  userId: string
-  email: string
-  status: AccountStatus
-  suspendedUntil: string | null
-  createdAt: string
-  protectedAccount: boolean
-  openReports: number
-  totalReports: number
-  lastReportedAt: string | null
-}
+export type AdminUserRow = ReadResult<"admin-users">["content"][number]
 
 /** Ligne affichée : la ligne d'identity, avec le pseudonyme et l'avatar du profil. */
-export interface AdminUserCatalogueView extends AdminUserRow {
+export type AdminUserCatalogueView = AdminUserRow & {
   suspended: boolean
   pseudonym: string | null
   avatarOptions: string | null
@@ -128,38 +103,13 @@ export interface AdminUserProfileView {
 }
 
 /** Une suspension de l'historique du compte (`UserSuspension` d'identity). */
-export interface UserSuspension {
-  suspensionId: string
-  reason: UserSuspensionReason
-  note: string | null
-  suspendedBy: string
-  suspendedAt: string
-  suspendedUntil: string | null
-  reinstatedAt: string | null
-  reinstatedBy: string | null
-  reinstatementReason: SuspensionReinstatementReason | null
-  reinstatementNote: string | null
-}
+export type UserSuspension = AdminUserDetail["suspensions"][number]
 
 /** Un droit Premium de l'historique du compte (`UserPremium` d'identity). */
-export interface UserPremium {
-  premiumId: string
-  source: PremiumSource
-  premiumUntil: string | null
-  grantedBy: string
-  grantedAt: string
-  revokedAt: string | null
-  revokedBy: string | null
-  revocationNote: string | null
-}
+export type UserPremium = AdminUserDetail["premiums"][number]
 
 /** Dossier servi par identity (`AdminUserDetail`) : historiques du plus ancien au plus récent. */
-interface AdminUserDetail {
-  user: AdminUserRow
-  suspensions: UserSuspension[]
-  premiums: UserPremium[]
-  reports: UserReport[]
-}
+type AdminUserDetail = ReadResult<"admin-user">
 
 /** Dossier lu par la console : le compte résumé (suspension et droit Premium en cours) et ses signalements. */
 export interface AdminUserDossier {
@@ -173,27 +123,11 @@ export interface AdminUserDetailView {
   reports: AdminUserReportView[]
 }
 
-export interface AdminUserModerationSummaryView {
-  openReports: number
-  reportedUsers: number
-  suspendedUsers: number
-}
+export type AdminUserModerationSummaryView = ReadResult<"admin-user-report-stats">
 
-export interface UserReportQueueParams {
-  status?: UserReportQueue
-  suspended?: boolean
-  sort?: UserReportSort
-  page?: number
-  size?: number
-}
+export type UserReportQueueParams = ReadParams<"admin-user-reports">
 
-export interface UserCatalogueParams {
-  q?: string
-  status?: AccountStatus
-  reportedOnly?: boolean
-  page?: number
-  size?: number
-}
+export type UserCatalogueParams = Omit<ReadParams<"admin-users">, "userIds">
 
 export interface ResolveUserReportsInput {
   resolution: UserReportResolution
@@ -246,10 +180,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isPseudonym = (term: string) => !term.includes("@") && !UUID.test(term)
 
 async function userIdsByPseudonym(term: string): Promise<string[]> {
-  const profiles = await bffApi.get<{ playerId: string }[]>(
-    ENDPOINTS.bff.userModeration.playerSuggestions,
-    { params: { q: term, limit: 50 } }
-  )
+  const profiles = await readCatalog(bffHttp, "admin-player-suggestions", {
+    q: term,
+    limit: 50,
+  })
   return profiles.map((profile) => profile.playerId)
 }
 
@@ -259,19 +193,14 @@ async function catalogue(
   const term = params.q?.trim() || undefined
   const userIds =
     term && isPseudonym(term) ? await userIdsByPseudonym(term) : undefined
-  return bffApi.get<SearchResponse<AdminUserRow>>(
-    ENDPOINTS.bff.userModeration.catalogue,
-    {
-      params: {
-        q: userIds ? undefined : term,
-        userIds: userIds?.join(","),
-        status: params.status,
-        reportedOnly: params.reportedOnly,
-        page: params.page,
-        size: params.size,
-      },
-    }
-  )
+  return readCatalog(bffHttp, "admin-users", {
+    q: userIds ? undefined : term,
+    userIds,
+    status: params.status,
+    reportedOnly: params.reportedOnly,
+    page: params.page,
+    size: params.size,
+  })
 }
 
 const isSuspended = (user: AdminUserRow) => user.status === "SUSPENDED"
@@ -321,9 +250,7 @@ export function accountOf(
 }
 
 const detail = async (userId: string): Promise<AdminUserDossier> => {
-  const dossier = await bffApi.get<AdminUserDetail>(
-    ENDPOINTS.bff.userModeration.detail(userId)
-  )
+  const dossier = await readCatalog(bffHttp, "admin-user", { userId })
   return {
     account: accountOf(dossier, new Date()),
     reports: dossier.reports,
@@ -358,14 +285,9 @@ export const userModerationService = {
   queue: (
     params: UserReportQueueParams
   ): Promise<SearchResponse<AdminUserRow>> =>
-    bffApi.get<SearchResponse<AdminUserRow>>(
-      ENDPOINTS.bff.userModeration.queue,
-      { params: { ...params } }
-    ),
+    readCatalog(bffHttp, "admin-user-reports", params),
   summary: (): Promise<AdminUserModerationSummaryView> =>
-    bffApi.get<AdminUserModerationSummaryView>(
-      ENDPOINTS.bff.userModeration.summary
-    ),
+    readCatalog(bffHttp, "admin-user-report-stats", {}),
   detail,
   /** Suspension ; les signalements ouverts sont clos ensuite si demandé. */
   suspend: async (

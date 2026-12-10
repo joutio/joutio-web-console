@@ -1,6 +1,7 @@
 /**
  * Chemins des surfaces admin : `joutio-console` (Axon, `ROLE_ADMIN`) et BFF
- * (`/api/admin/{media,questions,users}`, `ROLE_ADMIN` — appelé en direct sur `VITE_BFF_URL`).
+ * (`/api/admin/{media,content-notices}`, `ROLE_ADMIN` — appelé en direct sur `VITE_BFF_URL`). Les autres lectures et les
+ * commandes admin sont au catalogue du BFF (`lib/joutio.ts`).
  */
 const segment = (value: string) => encodeURIComponent(value)
 
@@ -14,14 +15,6 @@ export const ENDPOINTS = {
       asset: (mediaId: string) => `/api/admin/media/assets/${segment(mediaId)}`,
       purgeOrphans: "/api/admin/media/purge-orphans",
     },
-    questions: {
-      list: "/api/admin/questions",
-      detail: (questionId: string) =>
-        `/api/admin/questions/${segment(questionId)}`,
-      topics: "/api/admin/question-topics",
-      reports: "/api/admin/question-reports",
-      reportSummary: "/api/admin/question-reports/summary",
-    },
     /** Badge « Officiel », fermeture et réouverture d'un sujet (2026-11-15). */
     /** Notifications de contenu illicite (LCEN/DSA, 2026-11-15). */
     contentNotices: {
@@ -29,13 +22,6 @@ export const ENDPOINTS = {
       summary: "/api/admin/content-notices/summary",
       decide: (noticeId: string) =>
         `/api/admin/content-notices/${segment(noticeId)}/decision`,
-    },
-    userModeration: {
-      catalogue: "/api/admin/users",
-      queue: "/api/admin/user-reports",
-      summary: "/api/admin/user-reports/summary",
-      playerSuggestions: "/api/admin/player-suggestions",
-      detail: (userId: string) => `/api/admin/users/${segment(userId)}`,
     },
   },
   console: {
