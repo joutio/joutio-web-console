@@ -22,9 +22,16 @@ Lire : `../../AGENTS.md`, [`docs/frontend/`](../../docs/frontend/architecture.md
   - `lib/api-client.ts` → `joutio-console` (`VITE_API_URL`) ;
   - `lib/bff-api.ts` → surfaces admin du BFF (`VITE_BFF_URL`, CORS du SDK).
 - **Catalogue du BFF** ([avenant du 2026-12-02 de l'ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-02--administration)),
-  par `@joutio/client` (cœur `core/catalog` seulement, version épinglée, `.npmrc` GitHub Packages) et `lib/joutio.ts` :
+  par `@joutio/client` (cœur `core/catalog` seulement, version épinglée `0.6.0`, `.npmrc` GitHub Packages) et `lib/joutio.ts` :
   - actions de modération = commandes `catalogCommand(nom)` envoyées par `sendCommand` (corps typés par le contrat) ;
-  - lectures admin = REST d'une seule requête, relues à l'ouverture et après chaque action ;
+    création d'une question par `catalogCreation("create-question")` ; une édition n'envoie que les commandes de ce
+    qui a changé (`update-question-content` par langue, `update-question-correct-answer`, `update-question-image`) ;
+    un signalement de question se clôt par `resolve-question-report` ou `dismiss-question-report` ;
+  - lectures admin = REST d'une seule requête, relues à l'ouverture et après chaque action ; les listes sont des
+    `SearchResponse` du SDK (`pageNumber`…), types de `@joutio/client` ; DTOs écrits à la main dans les `lib/` des
+    features, calqués sur les records des services (`EditorQuestion`, `AdminUser`, `AdminUserDetail`…), non vérifiés
+    par le typecheck : à relire contre le BFF à chaque évolution ;
+  - dossier joueur : compte résumé par `accountOf` depuis les historiques de suspensions et de droits Premium ;
   - pseudonymes, avatars et noms de sujets composés dans les hooks par `useProfiles` et `useTopics` (ressources
     `profile` et `topic` lues une fois, sans temps réel) ;
   - « clore les signalements ouverts » avec une action = une commande de résolution par signalement ouvert du dossier.

@@ -34,8 +34,8 @@ import type {
   AdminReportedUserSummaryView,
   AdminUserCatalogueView,
   AdminUserSearchResultView,
+  UserReportQueue,
   UserReportSort,
-  UserReportStatus,
 } from "../lib/user-moderation"
 
 type Tab = "reports" | "catalogue"
@@ -129,7 +129,9 @@ function ReportedUsersTab() {
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">Aucun joueur trouvé.</p>
+            <p className="text-xs text-muted-foreground">
+              Aucun joueur trouvé.
+            </p>
           )
         ) : null}
       </div>
@@ -247,7 +249,7 @@ function UserCatalogueTab() {
             </table>
           </div>
           <Pagination
-            page={catalogue.data.page}
+            page={catalogue.data.pageNumber}
             totalPages={catalogue.data.totalPages}
             onPage={setPage}
           />
@@ -279,12 +281,12 @@ function UserCatalogueRow({ user }: { user: AdminUserCatalogueView }) {
         />
       </td>
       <td className="px-4 py-2 whitespace-nowrap">
-        {user.totalReportCount === 0 ? (
+        {user.totalReports === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <Badge variant="outline">
             <Flag className="size-3" />
-            {user.openReportCount} ouvert(s) / {user.totalReportCount}
+            {user.openReports} ouvert(s) / {user.totalReports}
           </Badge>
         )}
       </td>
@@ -339,7 +341,7 @@ function SearchResultRow({ result }: { result: AdminUserSearchResultView }) {
 }
 
 function ReportedUsersQueue() {
-  const [status, setStatus] = useState<UserReportStatus>("OPEN")
+  const [status, setStatus] = useState<UserReportQueue>("OPEN")
   const [suspended, setSuspended] = useState(ALL)
   const [sort, setSort] = useState<UserReportSort>("RECENT_REPORT")
   const [page, setPage] = useState(0)
@@ -358,7 +360,7 @@ function ReportedUsersQueue() {
           <Select
             value={status}
             onValueChange={(value) => {
-              setStatus((value ?? "OPEN") as UserReportStatus)
+              setStatus((value ?? "OPEN") as UserReportQueue)
               setPage(0)
             }}
           >
@@ -367,8 +369,7 @@ function ReportedUsersQueue() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="OPEN">Ouverts</SelectItem>
-              <SelectItem value="RESOLVED">Résolus</SelectItem>
-              <SelectItem value="DISMISSED">Ignorés</SelectItem>
+              <SelectItem value="ALL">Tous</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -403,8 +404,7 @@ function ReportedUsersQueue() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="RECENT_REPORT">Plus récent</SelectItem>
-              <SelectItem value="OLDEST_REPORT">Plus ancien</SelectItem>
-              <SelectItem value="MOST_REPORTED">Plus signalé</SelectItem>
+              <SelectItem value="MOST_REPORTS">Plus signalé</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -441,7 +441,7 @@ function ReportedUsersQueue() {
             </table>
           </div>
           <Pagination
-            page={queue.data.page}
+            page={queue.data.pageNumber}
             totalPages={queue.data.totalPages}
             onPage={setPage}
           />
@@ -464,15 +464,12 @@ function ReportedUserRow({ row }: { row: AdminReportedUserSummaryView }) {
       </td>
       <td className="px-4 py-2 text-muted-foreground">{row.email ?? "—"}</td>
       <td className="px-4 py-2">
-        <UserStatusBadge
-          suspended={row.suspended}
-          until={row.suspendedUntil}
-        />
+        <UserStatusBadge suspended={row.suspended} until={row.suspendedUntil} />
       </td>
       <td className="px-4 py-2">
         <Badge variant="secondary">
           <Flag className="size-3" />
-          {row.openReportCount} / {row.totalReportCount}
+          {row.openReports} / {row.totalReports}
         </Badge>
       </td>
       <td className="px-4 py-2 text-muted-foreground">
@@ -503,7 +500,10 @@ export function UserStatusBadge({
     return <Badge variant="outline">Actif</Badge>
   }
   return (
-    <Badge variant="destructive" title={until ? `Jusqu'au ${formatDateTime(until)}` : "Définitive"}>
+    <Badge
+      variant="destructive"
+      title={until ? `Jusqu'au ${formatDateTime(until)}` : "Définitive"}
+    >
       <ShieldAlert className="size-3" />
       Suspendu
     </Badge>

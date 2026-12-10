@@ -1,6 +1,5 @@
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
   Check,
@@ -13,7 +12,6 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -28,7 +26,6 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format"
-import { queryKeys } from "@/lib/query-keys"
 import {
   EmptyState,
   ErrorState,
@@ -36,16 +33,16 @@ import {
 } from "@/shared/components/DataState"
 import { PageHeader } from "@/shared/components/PageHeader"
 import {
+  useEditQuestion,
   useQuestionDetail,
   useQuestionModeration,
   useResolveQuestionReports,
   useUploadQuestionImage,
 } from "../hooks/useQuestions"
 import {
-  questionsService,
+  QUESTION_CHOICES,
   type AdminQuestionReportView,
   type AdminQuestionView,
-  type AnswerView,
   type Language,
   type QuestionChoice,
   type QuestionModerationInput,
@@ -101,50 +98,30 @@ export function QuestionDetailPage() {
 
 function QuestionEditorPanel({ question }: { question: AdminQuestionView }) {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const editQuestion = useEditQuestion(question)
   const upload = useUploadQuestionImage()
   const moderation = useQuestionModeration(question.questionId)
   const [french, setFrench] = useState<ContentDraft>(() =>
     toDraft(question, "fr")
   )
   const [english, setEnglish] = useState<ContentDraft | null>(() =>
-    question.contents.some((content) => content.language === "en")
-      ? toDraft(question, "en")
-      : null
+    question.contents.en ? toDraft(question, "en") : null
   )
   const [correctAnswer, setCorrectAnswer] = useState<QuestionChoice>(
     question.correctAnswer
   )
   const [imageUrl, setImageUrl] = useState(question.imageUrl ?? "")
-  const [saving, setSaving] = useState(false)
+  const saving = editQuestion.isPending
 
-  const originalLanguages = useMemo(
-    () => new Set(question.contents.map((content) => content.language)),
-    [question.contents]
-  )
-
-  const save = async () => {
-    setSaving(true)
-    try {
-      const drafts = [french, english].filter(Boolean) as ContentDraft[]
-      await questionsService.edit(question.questionId, {
-        contents: drafts
-          .filter((draft) => originalLanguages.has(draft.language) || draft.text.trim())
-          .map((draft) => ({
-            language: draft.language,
-            text: draft.text,
-            answers: toAnswers(draft),
-          })),
-        correctAnswer,
-        imageUrl: imageUrl.trim() || null,
-      })
-      toast.success("Question mise à jour")
-      await queryClient.invalidateQueries({ queryKey: queryKeys.questions.all })
-    } catch {
-      toast.error("Impossible d'enregistrer la question")
-    } finally {
-      setSaving(false)
-    }
+  const save = () => {
+    const drafts = [french, english].filter(Boolean) as ContentDraft[]
+    editQuestion.mutate({
+      contents: drafts.filter(
+        (draft) => question.contents[draft.language] || draft.text.trim()
+      ),
+      correctAnswer,
+      imageUrl: imageUrl.trim() || null,
+    })
   }
 
   return (
@@ -236,7 +213,7 @@ function QuestionEditorPanel({ question }: { question: AdminQuestionView }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void save()} disabled={saving}>
+        <Button onClick={save} disabled={saving}>
           <Pencil /> {saving ? "Enregistrement…" : "Enregistrer"}
         </Button>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted/40">
@@ -490,7 +467,7 @@ function ReportCard({
 
       {report.snapshot && (
         <div className="mt-2 rounded-md border border-border bg-muted/30 p-2 text-xs">
-          <p className="font-medium">{report.snapshot.questionText}</p>
+          <p className="font-medium">{snapshotText(report)}</p>
           {report.snapshot.imageUrl && (
             <img
               src={report.snapshot.imageUrl}
@@ -499,10 +476,7 @@ function ReportCard({
             />
           )}
           <p className="mt-1 text-muted-foreground">
-            Bonne réponse : {report.snapshot.correctAnswer ?? "—"} ·{" "}
-            {report.snapshot.source === "PLAYED"
-              ? "version jouée"
-              : "version actuelle"}
+            Bonne réponse : {report.snapshot.correctAnswer} · version jouée
           </p>
         </div>
       )}
@@ -580,21 +554,20 @@ function toDraft(
   question: AdminQuestionView,
   language: Language
 ): ContentDraft {
-  const content = question.contents.find(
-    (candidate) => candidate.language === language
-  )
+  const content = question.contents[language]
   const answers: Record<QuestionChoice, string> = { A: "", B: "", C: "", D: "" }
-  content?.answers.forEach((answer) => {
-    answers[answer.choice] = answer.text
+  QUESTION_CHOICES.forEach((choice) => {
+    answers[choice] = content?.answers[choice] ?? ""
   })
   return { language, text: content?.text ?? "", answers }
 }
 
-function toAnswers(draft: ContentDraft): AnswerView[] {
-  return (["A", "B", "C", "D"] as QuestionChoice[]).map((choice) => ({
-    choice,
-    text: draft.answers[choice],
-  }))
+/** L'énoncé signalé, dans la langue de la partie (sinon la première langue figée). */
+function snapshotText(report: AdminQuestionReportView): string {
+  const contents = report.snapshot.contents
+  const played = contents[report.language]
+  const fallback = Object.values(contents)[0]
+  return played?.text ?? fallback?.text ?? "—"
 }
 
 function StatusBadge({

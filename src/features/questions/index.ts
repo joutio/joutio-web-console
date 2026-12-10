@@ -1,5 +1,6 @@
 export {
   useCreateQuestion,
+  useEditQuestion,
   useQuestionDetail,
   useQuestionList,
   useQuestionModeration,

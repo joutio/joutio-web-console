@@ -37,9 +37,8 @@ import type {
   AdminQuestionView,
   QuestionChoice,
   QuestionDifficulty,
-  QuestionModeration,
+  QuestionReportQueue,
   QuestionReportSort,
-  QuestionReportStatus,
   QuestionStatus,
 } from "../lib/questions"
 
@@ -112,7 +111,7 @@ export function QuestionsPage() {
 function ReportedQuestionsTab() {
   const navigate = useNavigate()
   const topics = useQuestionTopics()
-  const [status, setStatus] = useState<QuestionReportStatus>("OPEN")
+  const [status, setStatus] = useState<QuestionReportQueue>("OPEN")
   const [topicId, setTopicId] = useState(ALL)
   const [suspended, setSuspended] = useState(ALL)
   const [sort, setSort] = useState<QuestionReportSort>("RECENT_REPORT")
@@ -133,7 +132,7 @@ function ReportedQuestionsTab() {
           <Select
             value={status}
             onValueChange={(value) => {
-              setStatus((value ?? "OPEN") as QuestionReportStatus)
+              setStatus((value ?? "OPEN") as QuestionReportQueue)
               setPage(0)
             }}
           >
@@ -142,8 +141,7 @@ function ReportedQuestionsTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="OPEN">Ouverts</SelectItem>
-              <SelectItem value="RESOLVED">Résolus</SelectItem>
-              <SelectItem value="DISMISSED">Ignorés</SelectItem>
+              <SelectItem value="ALL">Tous</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -185,8 +183,7 @@ function ReportedQuestionsTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="RECENT_REPORT">Plus récents</SelectItem>
-              <SelectItem value="OLDEST_REPORT">Plus anciens</SelectItem>
-              <SelectItem value="MOST_REPORTED">Plus signalés</SelectItem>
+              <SelectItem value="MOST_REPORTS">Plus signalés</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -223,7 +220,7 @@ function ReportedQuestionsTab() {
           </table>
         </div>
         <Pagination
-          page={queue.data?.page ?? 0}
+          page={queue.data?.pageNumber ?? 0}
           totalPages={queue.data?.totalPages ?? 0}
           onPage={setPage}
         />
@@ -293,7 +290,6 @@ function QuestionCatalogueTab() {
   const [topicId, setTopicId] = useState(ALL)
   const [status, setStatus] = useState(ALL)
   const [difficulty, setDifficulty] = useState(ALL)
-  const [moderation, setModeration] = useState<QuestionModeration>("ALL")
   const [reportedOnly, setReportedOnly] = useState(ALL)
   const [page, setPage] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
@@ -303,7 +299,6 @@ function QuestionCatalogueTab() {
     status: status === ALL ? undefined : (status as QuestionStatus),
     difficulty:
       difficulty === ALL ? undefined : (difficulty as QuestionDifficulty),
-    moderation,
     reportedOnly: reportedOnly === "true",
     page,
     size: 20,
@@ -357,6 +352,8 @@ function QuestionCatalogueTab() {
               <SelectItem value="PENDING">En attente</SelectItem>
               <SelectItem value="APPROVED">Approuvées</SelectItem>
               <SelectItem value="REJECTED">Rejetées</SelectItem>
+              <SelectItem value="SUSPENDED">Suspendues</SelectItem>
+              <SelectItem value="ARCHIVED">Archivées</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -377,25 +374,6 @@ function QuestionCatalogueTab() {
               <SelectItem value="MEDIUM">Moyenne</SelectItem>
               <SelectItem value="HARD">Difficile</SelectItem>
               <SelectItem value="EXPERT">Expert</SelectItem>
-            </SelectContent>
-          </Select>
-        </FilterField>
-        <FilterField label="Modération">
-          <Select
-            value={moderation}
-            onValueChange={(value) => {
-              setModeration((value ?? "ALL") as QuestionModeration)
-              setPage(0)
-            }}
-          >
-            <SelectTrigger className="w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Toutes (non archivées)</SelectItem>
-              <SelectItem value="ACTIVE">Actives</SelectItem>
-              <SelectItem value="SUSPENDED">Suspendues</SelectItem>
-              <SelectItem value="ARCHIVED">Archivées</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -453,7 +431,7 @@ function QuestionCatalogueTab() {
           </table>
         </div>
         <Pagination
-          page={list.data?.page ?? 0}
+          page={list.data?.pageNumber ?? 0}
           totalPages={list.data?.totalPages ?? 0}
           onPage={setPage}
         />
@@ -478,7 +456,7 @@ function CatalogueRow({
   question: AdminQuestionView
   onOpen: () => void
 }) {
-  const french = question.contents.find((content) => content.language === "fr")
+  const french = question.contents.fr
   return (
     <tr>
       <td className="max-w-[420px] px-4 py-2">

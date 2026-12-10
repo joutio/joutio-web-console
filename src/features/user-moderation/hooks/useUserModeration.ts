@@ -1,10 +1,10 @@
+import type { SearchResponse } from "@joutio/client"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
 import { useProfiles, type ProfileResource } from "@/lib/joutio"
 import { queryKeys } from "@/lib/query-keys"
-import type { Page } from "@/shared/types/api"
 import {
   userModerationService,
   type AdminUserCatalogueView,
@@ -20,12 +20,13 @@ import {
 /** Lignes d'identity complétées du pseudonyme et de l'avatar de la ressource `profile`. */
 function withProfiles(
   rows: readonly AdminUserRow[],
-  profiles: Map<string, ProfileResource>,
+  profiles: Map<string, ProfileResource>
 ): AdminUserCatalogueView[] {
   return rows.map((row) => {
     const profile = profiles.get(row.userId)
     return {
       ...row,
+      suspended: row.status === "SUSPENDED",
       pseudonym: profile?.pseudonym ?? null,
       avatarOptions: profile?.avatarOptions ?? null,
     }
@@ -33,11 +34,14 @@ function withProfiles(
 }
 
 /** Une page d'identity, ses lignes composées avec les profils. */
-function useComposedPage(page: Page<AdminUserRow> | undefined) {
+function useComposedPage(page: SearchResponse<AdminUserRow> | undefined) {
   const profiles = useProfiles(page?.content.map((row) => row.userId) ?? [])
   return useMemo(
-    () => (page ? { ...page, content: withProfiles(page.content, profiles) } : undefined),
-    [page, profiles],
+    () =>
+      page
+        ? { ...page, content: withProfiles(page.content, profiles) }
+        : undefined,
+    [page, profiles]
   )
 }
 
@@ -70,7 +74,8 @@ export function useUserModerationSearch(query: string) {
   const trimmed = query.trim()
   const search = useQuery({
     queryKey: queryKeys.userModeration.search(trimmed),
-    queryFn: () => userModerationService.catalogue({ q: trimmed, page: 0, size: 10 }),
+    queryFn: () =>
+      userModerationService.catalogue({ q: trimmed, page: 0, size: 10 }),
     enabled: trimmed.length >= 2,
     staleTime: 15_000,
   })
@@ -132,7 +137,7 @@ export function useSuspendUser(userId: string) {
       toast.success(
         input.permanent
           ? "Compte suspendu définitivement"
-          : "Compte suspendu jusqu'à l'échéance",
+          : "Compte suspendu jusqu'à l'échéance"
       )
       invalidate()
     },
@@ -142,7 +147,8 @@ export function useSuspendUser(userId: string) {
 export function useReinstateUser(userId: string) {
   const invalidate = useInvalidateUserModeration()
   return useMutation({
-    mutationFn: (note?: string) => userModerationService.reinstate(userId, note),
+    mutationFn: (note?: string) =>
+      userModerationService.reinstate(userId, note),
     onSuccess: () => {
       toast.success("Compte réactivé")
       invalidate()
@@ -159,7 +165,7 @@ export function useGrantPremium(userId: string) {
       toast.success(
         premiumUntil
           ? "Premium accordé jusqu'à l'échéance"
-          : "Premium accordé sans échéance",
+          : "Premium accordé sans échéance"
       )
       invalidate()
     },

@@ -1,16 +1,20 @@
 import { catalogCommand } from "@joutio/client"
 
-import { questionsService, type AdminTopicOptionView } from "@/features/questions"
+import {
+  questionsService,
+  type AdminTopicOptionView,
+} from "@/features/questions"
 import { bffApi } from "@/lib/bff-api"
 import { ENDPOINTS } from "@/lib/endpoints"
 import { sendCommand } from "@/lib/joutio"
 
-const setTopicOfficial = catalogCommand("set-topic-official")
+const updateTopicOfficial = catalogCommand("update-topic-official")
 const closeTopic = catalogCommand("close-topic")
 const reopenTopic = catalogCommand("reopen-topic")
 
 export type ContentNoticeStatus = "RECEIVED" | "ACTIONED" | "REJECTED"
-export type ContentNoticeDecision = "IMAGE_REMOVED" | "QUESTION_REMOVED" | "TOPIC_CLOSED" | "REJECTED"
+export type ContentNoticeDecision =
+  "IMAGE_REMOVED" | "QUESTION_REMOVED" | "TOPIC_CLOSED" | "REJECTED"
 
 /** Notification de contenu illicite (`ContentNotice` du BFF). */
 export interface ContentNoticeView {
@@ -23,6 +27,7 @@ export interface ContentNoticeView {
   category: "COPYRIGHT" | "IMAGE_RIGHTS" | "IMPERSONATION" | "OTHER_ILLEGAL"
   description: string
   rightsEvidence: string | null
+  goodFaith: boolean
   reporterUserId: string | null
   receivedAt: string
   decidedAt: string | null
@@ -33,14 +38,24 @@ export interface ContentNoticeView {
 
 export const contentModerationService = {
   topics: (): Promise<AdminTopicOptionView[]> => questionsService.topics(),
-  setOfficial: (topicId: string, official: boolean) => sendCommand(setTopicOfficial, { topicId, official }),
-  close: (topicId: string, reason: string) => sendCommand(closeTopic, { topicId, reason }),
+  setOfficial: (topicId: string, official: boolean) =>
+    sendCommand(updateTopicOfficial, { topicId, official }),
+  close: (topicId: string, reason: string) =>
+    sendCommand(closeTopic, { topicId, reason }),
   reopen: (topicId: string) => sendCommand(reopenTopic, { topicId }),
-  notices: (status: ContentNoticeStatus | "ALL"): Promise<ContentNoticeView[]> =>
+  notices: (
+    status: ContentNoticeStatus | "ALL"
+  ): Promise<ContentNoticeView[]> =>
     bffApi.get<ContentNoticeView[]>(
-      status === "ALL" ? ENDPOINTS.bff.contentNotices.list : `${ENDPOINTS.bff.contentNotices.list}?status=${status}&size=100`,
+      status === "ALL"
+        ? ENDPOINTS.bff.contentNotices.list
+        : `${ENDPOINTS.bff.contentNotices.list}?status=${status}&size=100`
     ),
-  summary: (): Promise<{ received: number }> => bffApi.get<{ received: number }>(ENDPOINTS.bff.contentNotices.summary),
+  summary: (): Promise<{ received: number }> =>
+    bffApi.get<{ received: number }>(ENDPOINTS.bff.contentNotices.summary),
   decide: (noticeId: string, decision: ContentNoticeDecision, reason: string) =>
-    bffApi.post<ContentNoticeView>(ENDPOINTS.bff.contentNotices.decide(noticeId), { decision, reason }),
+    bffApi.post<ContentNoticeView>(
+      ENDPOINTS.bff.contentNotices.decide(noticeId),
+      { decision, reason }
+    ),
 }

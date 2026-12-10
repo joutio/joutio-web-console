@@ -21,15 +21,14 @@ export const ENDPOINTS = {
       topics: "/api/admin/question-topics",
       reports: "/api/admin/question-reports",
       reportSummary: "/api/admin/question-reports/summary",
-      /** Route de l'atelier (`ROLE_ADMIN` : création en staff). */
-      create: (topicId: string) => `/api/topics/${segment(topicId)}/questions`,
     },
     /** Badge « Officiel », fermeture et réouverture d'un sujet (2026-11-15). */
     /** Notifications de contenu illicite (LCEN/DSA, 2026-11-15). */
     contentNotices: {
       list: "/api/admin/content-notices",
       summary: "/api/admin/content-notices/summary",
-      decide: (noticeId: string) => `/api/admin/content-notices/${segment(noticeId)}/decision`,
+      decide: (noticeId: string) =>
+        `/api/admin/content-notices/${segment(noticeId)}/decision`,
     },
     userModeration: {
       catalogue: "/api/admin/users",
@@ -73,9 +72,17 @@ export const ENDPOINTS = {
       scheduledEvents: "/api/console/scheduled-events",
     },
     actions: {
-      retryDlqSequence: (application: string, processor: string, sequenceId: string) =>
+      retryDlqSequence: (
+        application: string,
+        processor: string,
+        sequenceId: string
+      ) =>
         `/api/console/actions/dlq/${segment(application)}/${segment(processor)}/sequences/${segment(sequenceId)}/retry`,
-      deleteDlqSequence: (application: string, processor: string, sequenceId: string) =>
+      deleteDlqSequence: (
+        application: string,
+        processor: string,
+        sequenceId: string
+      ) =>
         `/api/console/actions/dlq/${segment(application)}/${segment(processor)}/sequences/${segment(sequenceId)}`,
       /** Rejoue toutes les séquences retenues par les filtres. */
       retryDlq: (application: string, processor: string) =>
@@ -93,7 +100,7 @@ export const ENDPOINTS = {
       cancelScheduledEvent: (
         application: string,
         taskName: string,
-        taskInstance: string,
+        taskInstance: string
       ) =>
         `/api/console/actions/scheduled-events/${segment(application)}/${segment(taskName)}/${segment(taskInstance)}`,
       /** Pause, reset et redémarrage sur toutes les répliques. */
@@ -105,14 +112,14 @@ export const ENDPOINTS = {
         application: string,
         instanceId: string,
         name: string,
-        segmentId: number,
+        segmentId: number
       ) =>
         `/api/console/actions/processors/${segment(application)}/${segment(instanceId)}/${segment(name)}/segments/${segmentId}/split`,
       mergeSegment: (
         application: string,
         instanceId: string,
         name: string,
-        segmentId: number,
+        segmentId: number
       ) =>
         `/api/console/actions/processors/${segment(application)}/${segment(instanceId)}/${segment(name)}/segments/${segmentId}/merge`,
     },

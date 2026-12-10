@@ -1,9 +1,9 @@
+import type { SearchResponse } from "@joutio/client"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { toast } from "sonner"
 import { useProfiles, useTopics, type TopicResource } from "@/lib/joutio"
 import { queryKeys } from "@/lib/query-keys"
-import type { Page } from "@/shared/types/api"
 import {
   questionsService,
   type AdminQuestionDetailView,
@@ -11,6 +11,7 @@ import {
   type AdminQuestionView,
   type CreateQuestionInput,
   type Language,
+  type QuestionEdit,
   type QuestionEditorResponse,
   type QuestionListParams,
   type QuestionModerationInput,
@@ -21,30 +22,49 @@ import {
 /** La question de theme, avec le nom de son sujet (ressource `topic`). */
 function withTopic(
   question: QuestionEditorResponse,
-  topics: Map<string, TopicResource>,
+  topics: Map<string, TopicResource>
 ): AdminQuestionView {
   return {
     ...question,
     topic: {
       topicId: question.topicId,
-      names: (topics.get(question.topicId)?.names ?? {}) as Partial<Record<Language, string>>,
+      names: (topics.get(question.topicId)?.names ?? {}) as Partial<
+        Record<Language, string>
+      >,
     },
   }
 }
 
 /** Une page de theme, chaque question composée avec son sujet. */
-function useComposedPage(page: Page<QuestionEditorResponse> | undefined) {
-  const topics = useTopics(page?.content.map((question) => question.topicId) ?? [])
+function useComposedPage(
+  page: SearchResponse<QuestionEditorResponse> | undefined
+) {
+  const topics = useTopics(
+    page?.content.map((question) => question.topicId) ?? []
+  )
   return useMemo(
-    () => (page ? { ...page, content: page.content.map((question) => withTopic(question, topics)) } : undefined),
-    [page, topics],
+    () =>
+      page
+        ? {
+            ...page,
+            content: page.content.map((question) =>
+              withTopic(question, topics)
+            ),
+          }
+        : undefined,
+    [page, topics]
   )
 }
 
 /** Ligne de la file : la question composée, et ses énoncés par langue. */
 const toSummary = (question: AdminQuestionView): AdminQuestionSummaryView => ({
   ...question,
-  texts: Object.fromEntries(question.contents.map((content) => [content.language, content.text])),
+  texts: Object.fromEntries(
+    Object.values(question.contents).map((content) => [
+      content.language,
+      content.text,
+    ])
+  ),
 })
 
 export function useQuestionSummary() {
@@ -61,7 +81,11 @@ export function useQuestionQueue(params: QuestionQueueParams) {
     queryFn: () => questionsService.queue(params),
   })
   const page = useComposedPage(query.data)
-  const data = useMemo(() => (page ? { ...page, content: page.content.map(toSummary) } : undefined), [page])
+  const data = useMemo(
+    () =>
+      page ? { ...page, content: page.content.map(toSummary) } : undefined,
+    [page]
+  )
   return { ...query, data }
 }
 
@@ -91,7 +115,9 @@ export function useQuestionDetail(questionId: string) {
   })
   const dossier = query.data
   const topics = useTopics([dossier?.question.topicId])
-  const profiles = useProfiles(dossier?.reports.map((staff) => staff.reporterId) ?? [])
+  const profiles = useProfiles(
+    dossier?.reports.map((staff) => staff.reporterId) ?? []
+  )
   const data = useMemo<AdminQuestionDetailView | undefined>(
     () =>
       dossier && {
@@ -103,7 +129,7 @@ export function useQuestionDetail(questionId: string) {
           reporterPseudonym: profiles.get(staff.reporterId)?.pseudonym ?? null,
         })),
       },
-    [dossier, topics, profiles],
+    [dossier, topics, profiles]
   )
   return { ...query, data }
 }
@@ -125,6 +151,22 @@ export function useCreateQuestion(topicId: string | null) {
     onSuccess: () => {
       toast.success("Question créée")
       invalidate()
+    },
+  })
+}
+
+/** Enregistre l'édition d'une question : une commande par champ changé. */
+export function useEditQuestion(question: QuestionEditorResponse) {
+  const invalidate = useInvalidateQuestions()
+  return useMutation({
+    mutationFn: (change: QuestionEdit) =>
+      questionsService.edit(question, change),
+    onSuccess: () => {
+      toast.success("Question mise à jour")
+      invalidate()
+    },
+    onError: () => {
+      toast.error("Impossible d'enregistrer la question")
     },
   })
 }

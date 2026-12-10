@@ -60,7 +60,9 @@ export function UserModerationDetailPage() {
     return <LoadingState rows={8} />
   }
   if (detail.isError) {
-    return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+    return (
+      <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+    )
   }
   if (!detail.data) {
     return <EmptyState title="Joueur introuvable" />
@@ -68,7 +70,9 @@ export function UserModerationDetailPage() {
 
   const { account, profile, reports } = detail.data
   const name = profile?.pseudonym ?? account.email
-  const openReports = reports.filter((report) => report.status === "OPEN").length
+  const openReports = reports.filter(
+    (report) => report.status === "OPEN"
+  ).length
 
   return (
     <section className="space-y-4">
@@ -159,9 +163,7 @@ export function UserModerationDetailPage() {
                 <>
                   <Row label="Motif">
                     {account.suspensionReason
-                      ? USER_SUSPENSION_REASON_LABELS[
-                          account.suspensionReason
-                        ]
+                      ? USER_SUSPENSION_REASON_LABELS[account.suspensionReason]
                       : "—"}
                   </Row>
                   <Row label="Échéance">
@@ -179,9 +181,7 @@ export function UserModerationDetailPage() {
                   <Row label="Réactivé le">
                     {formatDateTime(account.reinstatedAt)}
                   </Row>
-                  <Row label="Réactivé par">
-                    {account.reinstatedBy ?? "—"}
-                  </Row>
+                  <Row label="Réactivé par">{account.reinstatedBy ?? "—"}</Row>
                 </>
               ) : null}
             </dl>
@@ -262,7 +262,10 @@ function ReportsPanel({
             disabled={resolve.isPending}
             onClick={() =>
               resolve.mutate({
-                input: { resolution: "RESOLVED", note: note.trim() || undefined },
+                input: {
+                  resolution: "RESOLVED",
+                  note: note.trim() || undefined,
+                },
               })
             }
           >
@@ -345,7 +348,7 @@ function ReportCard({
         </div>
       ) : null}
       {report.comment ? (
-        <p className="mt-2 whitespace-pre-wrap text-sm">{report.comment}</p>
+        <p className="mt-2 text-sm whitespace-pre-wrap">{report.comment}</p>
       ) : null}
       {report.resolutionNote ? (
         <p className="mt-2 rounded-md bg-emerald-50 p-2 text-xs text-emerald-800">
@@ -470,14 +473,14 @@ const SUSPENSION_REASON_GROUPS: Array<{
 function durationPreview(
   mode: string,
   customValue: string,
-  customUnit: CustomDurationUnit,
+  customUnit: CustomDurationUnit
 ): { error?: string; ms?: number; permanent: boolean } {
   if (mode === "permanent") {
     return { permanent: true }
   }
   if (mode !== "custom") {
     const option = SUSPENSION_DURATION_GROUPS.flatMap(
-      (group) => group.options,
+      (group) => group.options
     ).find((candidate) => candidate.value === mode)
     const ms =
       (option?.hours ?? 0) * 3_600_000 + (option?.days ?? 0) * 86_400_000
@@ -550,7 +553,7 @@ function SuspendUserModal({
           setNote("")
           onClose()
         },
-      },
+      }
     )
   }
 
@@ -562,7 +565,11 @@ function SuspendUserModal({
       description="Le joueur sera déconnecté immédiatement et ne pourra plus se connecter."
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={suspend.isPending}>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            disabled={suspend.isPending}
+          >
             Annuler
           </Button>
           <Button
@@ -655,7 +662,7 @@ function SuspendUserModal({
                       <SelectItem key={value} value={value}>
                         {unit.label}
                       </SelectItem>
-                    ),
+                    )
                   )}
                 </SelectContent>
               </Select>
@@ -723,7 +730,11 @@ function ReinstateUserModal({
       description="Le joueur pourra se reconnecter immédiatement."
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={reinstate.isPending}>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            disabled={reinstate.isPending}
+          >
             Annuler
           </Button>
           <Button
@@ -798,7 +809,7 @@ function PremiumModal({
   const grant = useGrantPremium(account.userId)
   const revoke = useRevokePremium(account.userId)
   const [until, setUntil] = useState(
-    account.premiumUntil ? account.premiumUntil.slice(0, 10) : "",
+    account.premiumUntil ? account.premiumUntil.slice(0, 10) : ""
   )
   const pending = grant.isPending || revoke.isPending
   const today = new Date().toISOString().slice(0, 10)
@@ -841,7 +852,10 @@ function PremiumModal({
       }
     >
       <div className="space-y-1">
-        <label className="text-xs text-muted-foreground" htmlFor="premium-until">
+        <label
+          className="text-xs text-muted-foreground"
+          htmlFor="premium-until"
+        >
           Échéance (vide = sans échéance)
         </label>
         <Input
@@ -858,8 +872,8 @@ function PremiumModal({
         ) : null}
         {account.suspended ? (
           <p className="text-xs text-muted-foreground">
-            Compte suspendu : le droit sera enregistré mais neutralisé jusqu'à la
-            réactivation.
+            Compte suspendu : le droit sera enregistré mais neutralisé jusqu'à
+            la réactivation.
           </p>
         ) : null}
       </div>

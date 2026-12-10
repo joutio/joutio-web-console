@@ -1,6 +1,7 @@
 import {
   readQueryValue,
   sendJoutioCommand,
+  type CommandResult,
   type HttpClient,
   type JoutioCommand,
   type QueryName,
@@ -18,20 +19,26 @@ import { bffApi } from "@/lib/bff-api"
 /** `HttpClient` de `@joutio/client` sur le client du BFF de la console (session, 401, toasts). */
 export const bffHttp: HttpClient = {
   get: (path, options) => bffApi.get(path, { params: options?.query }),
-  post: (path, options) => bffApi.post(path, options?.body, { params: options?.query }),
-  put: (path, options) => bffApi.put(path, options?.body, { params: options?.query }),
-  patch: (path, options) => bffApi.patch(path, options?.body, { params: options?.query }),
+  post: (path, options) =>
+    bffApi.post(path, options?.body, { params: options?.query }),
+  put: (path, options) =>
+    bffApi.put(path, options?.body, { params: options?.query }),
+  patch: (path, options) =>
+    bffApi.patch(path, options?.body, { params: options?.query }),
   delete: (path, options) => bffApi.delete(path, { params: options?.query }),
 }
 
 /** Envoie une commande du catalogue ; l'accès `ADMIN` est vérifié par le BFF depuis le jeton. */
-export const sendCommand = <Body>(command: JoutioCommand<Body>, body: Body) =>
-  sendJoutioCommand(bffHttp, command, body)
+export const sendCommand = <Body, Result extends CommandResult = CommandResult>(
+  command: JoutioCommand<Body, Result>,
+  body: Body
+) => sendJoutioCommand(bffHttp, command, body)
 
 export type ProfileResource = QueryPayload<"profile">
 export type TopicResource = QueryPayload<"topic">
 
-export const resourceKey = (name: QueryName, key: string) => ["bff", "resource", name, key] as const
+export const resourceKey = (name: QueryName, key: string) =>
+  ["bff", "resource", name, key] as const
 
 /** Valeur d'une ressource, `null` si elle n'existe pas (compte ou sujet supprimé). */
 async function readResource(name: QueryName, key: string): Promise<unknown> {
@@ -42,7 +49,10 @@ async function readResource(name: QueryName, key: string): Promise<unknown> {
  * Les valeurs d'une ressource pour une liste de clés, lues une fois par clé et partagées entre écrans. Une clé encore
  * en lecture, ou sans ressource, est absente.
  */
-function useResources(name: QueryName, keys: readonly (string | null | undefined)[]): Map<string, unknown> {
+function useResources(
+  name: QueryName,
+  keys: readonly (string | null | undefined)[]
+): Map<string, unknown> {
   const unique = [...new Set(keys.filter((key): key is string => Boolean(key)))]
   return useQueries({
     queries: unique.map((key) => ({
