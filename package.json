@@ -1,7 +1,7 @@
 {
   "name": "joutio-web-console",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Console d'exploitation Axon Joutio (équivalent open source Axoniq Platform)",
   "scripts": {

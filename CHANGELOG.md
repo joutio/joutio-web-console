@@ -1,3 +1,9 @@
+## [0.2.0](https://github.com/joutio/joutio-web-console/compare/v0.1.0...v0.2.0) (2026-12-10)
+
+### Features
+
+* read the admin data from the BFF catalogue (@joutio/client 0.7.0) ([b68c903](https://github.com/joutio/joutio-web-console/commit/b68c903f69ef6645767261c112af0d334a1139f2))
+
 ## [0.1.0](https://github.com/joutio/joutio-web-console/compare/v0.0.1...v0.1.0) (2026-12-10)
 
 ### Features
