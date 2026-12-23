@@ -33,20 +33,22 @@ import {
 } from "@/shared/components/DataState"
 import { PageHeader } from "@/shared/components/PageHeader"
 import {
+  useCloseQuestionReports,
   useEditQuestion,
-  useQuestionDetail,
+  useQuestionDossier,
   useQuestionModeration,
-  useResolveQuestionReports,
   useUploadQuestionImage,
 } from "../hooks/useQuestions"
 import {
   QUESTION_CHOICES,
-  type AdminQuestionReportView,
-  type AdminQuestionView,
+  type AdminQuestionReportItem,
+  type EditorQuestion,
   type Language,
   type QuestionChoice,
-  type QuestionModerationInput,
+  type QuestionReport,
   type QuestionReportReason,
+  type QuestionReportResolution,
+  type QuestionStatus,
 } from "../lib/questions"
 
 const REASON_LABELS: Record<QuestionReportReason, string> = {
@@ -58,7 +60,7 @@ const REASON_LABELS: Record<QuestionReportReason, string> = {
 
 export function QuestionDetailPage() {
   const { questionId = "" } = useParams<{ questionId: string }>()
-  const detail = useQuestionDetail(questionId)
+  const detail = useQuestionDossier(questionId)
 
   if (detail.isPending) return <LoadingState rows={8} />
   if (detail.error) {
@@ -83,20 +85,20 @@ export function QuestionDetailPage() {
       <PageHeader
         title="Question"
         description={
-          detail.data.question.topic.names.fr ??
-          detail.data.question.topic.topicId
+          detail.data.question.topicName ??
+          detail.data.question.question.topicId
         }
       />
       <QuestionEditorPanel
-        key={`${questionId}:${detail.data.question.updatedAt ?? ""}`}
-        question={detail.data.question}
+        key={`${questionId}:${detail.data.question.question.updatedAt}`}
+        question={detail.data.question.question}
       />
       <ReportsPanel questionId={questionId} reports={detail.data.reports} />
     </section>
   )
 }
 
-function QuestionEditorPanel({ question }: { question: AdminQuestionView }) {
+function QuestionEditorPanel({ question }: { question: EditorQuestion }) {
   const navigate = useNavigate()
   const editQuestion = useEditQuestion(question)
   const upload = useUploadQuestionImage()
@@ -256,10 +258,13 @@ function QuestionEditorPanel({ question }: { question: AdminQuestionView }) {
             size="sm"
             variant="outline"
             disabled={moderation.isPending}
-            onClick={() =>
-              confirm("Retirer cette question du jeu (rejet) ?") &&
-              moderation.mutate({ action: "reject" })
-            }
+            onClick={() => {
+              const reason = window.prompt(
+                "Motif du rejet, montré à l'auteur de la question"
+              )
+              if (reason?.trim())
+                moderation.mutate({ action: "reject", reason })
+            }}
           >
             <X /> Retirer
           </Button>
@@ -271,12 +276,9 @@ function QuestionEditorPanel({ question }: { question: AdminQuestionView }) {
             disabled={moderation.isPending}
             onClick={() => {
               if (!confirm("Suspendre cette question ?")) return
-              const input: QuestionModerationInput = {
-                note:
-                  window.prompt("Motif de la suspension (optionnel)") ??
-                  undefined,
-              }
-              moderation.mutate({ action: "suspend", input })
+              const note =
+                window.prompt("Motif de la suspension (optionnel)") ?? undefined
+              moderation.mutate({ action: "suspend", input: { note } })
             }}
           >
             <ShieldAlert /> Suspendre
@@ -354,11 +356,15 @@ function ReportsPanel({
   reports,
 }: {
   questionId: string
-  reports: AdminQuestionReportView[]
+  reports: AdminQuestionReportItem[]
 }) {
   const [note, setNote] = useState("")
-  const resolve = useResolveQuestionReports(questionId)
-  const openReports = reports.filter((report) => report.status === "OPEN")
+  const close = useCloseQuestionReports(questionId)
+  const openReports = reports.filter(
+    (item) => item.report.report.status === "OPEN"
+  )
+  const closeAll = (resolution: QuestionReportResolution) =>
+    close.mutate({ resolution, note: note.trim() || undefined })
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-background p-4">
@@ -373,30 +379,8 @@ function ReportsPanel({
         <p className="text-sm text-muted-foreground">Aucun signalement.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {reports.map((report) => (
-            <ReportCard
-              key={report.reportId}
-              report={report}
-              busy={resolve.isPending}
-              onResolve={() =>
-                resolve.mutate({
-                  report,
-                  input: {
-                    resolution: "RESOLVED",
-                    note: note.trim() || undefined,
-                  },
-                })
-              }
-              onDismiss={() =>
-                resolve.mutate({
-                  report,
-                  input: {
-                    resolution: "DISMISSED",
-                    note: note.trim() || undefined,
-                  },
-                })
-              }
-            />
+          {reports.map((item) => (
+            <ReportCard key={item.report.report.reportId} item={item} />
           ))}
         </div>
       )}
@@ -411,37 +395,31 @@ function ReportsPanel({
             onChange={(event) => setNote(event.target.value)}
             rows={2}
           />
-          <Button
-            size="sm"
-            disabled={resolve.isPending}
-            onClick={() =>
-              resolve.mutate({
-                input: {
-                  resolution: "RESOLVED",
-                  note: note.trim() || undefined,
-                },
-              })
-            }
-          >
-            <Check /> Tout clôturer
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={close.isPending}
+              onClick={() => closeAll("RESOLVED")}
+            >
+              <Check /> Tout résoudre
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={close.isPending}
+              onClick={() => closeAll("DISMISSED")}
+            >
+              <X /> Tout ignorer
+            </Button>
+          </div>
         </div>
       )}
     </div>
   )
 }
 
-function ReportCard({
-  report,
-  busy,
-  onResolve,
-  onDismiss,
-}: {
-  report: AdminQuestionReportView
-  busy: boolean
-  onResolve: () => void
-  onDismiss: () => void
-}) {
+function ReportCard({ item }: { item: AdminQuestionReportItem }) {
+  const report = item.report.report
   return (
     <article className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -458,50 +436,32 @@ function ReportCard({
               : "Ignoré"}
         </Badge>
         <span className="text-xs text-muted-foreground">
-          {report.reporterPseudonym ?? report.reporterId}
+          {item.reporter?.pseudonym ?? item.report.reporterId}
         </span>
         <span className="ml-auto text-xs text-muted-foreground">
           {formatDateTime(report.createdAt)}
         </span>
       </div>
 
-      {report.snapshot && (
-        <div className="mt-2 rounded-md border border-border bg-muted/30 p-2 text-xs">
-          <p className="font-medium">{snapshotText(report)}</p>
-          {report.snapshot.imageUrl && (
-            <img
-              src={report.snapshot.imageUrl}
-              alt=""
-              className="mt-1 max-h-24 rounded object-contain"
-            />
-          )}
-          <p className="mt-1 text-muted-foreground">
-            Bonne réponse : {report.snapshot.correctAnswer} · version jouée
-          </p>
-        </div>
-      )}
+      <div className="mt-2 rounded-md border border-border bg-muted/30 p-2 text-xs">
+        <p className="font-medium">{snapshotText(report)}</p>
+        {report.snapshot.imageUrl && (
+          <img
+            src={report.snapshot.imageUrl}
+            alt=""
+            className="mt-1 max-h-24 rounded object-contain"
+          />
+        )}
+        <p className="mt-1 text-muted-foreground">
+          Bonne réponse : {report.snapshot.correctAnswer} · version jouée
+        </p>
+      </div>
 
       {report.comment && <p className="mt-2 text-sm">{report.comment}</p>}
       {report.resolutionNote && (
         <p className="mt-2 text-xs text-muted-foreground">
           Note de clôture : {report.resolutionNote}
         </p>
-      )}
-
-      {report.status === "OPEN" && (
-        <div className="mt-3 flex justify-end gap-1.5">
-          <Button size="sm" variant="ghost" onClick={onDismiss} disabled={busy}>
-            <X /> Ignorer
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={onResolve}
-            disabled={busy}
-          >
-            <Check /> Résoudre
-          </Button>
-        </div>
       )}
     </article>
   )
@@ -550,10 +510,7 @@ function ContentEditor({
   )
 }
 
-function toDraft(
-  question: AdminQuestionView,
-  language: Language
-): ContentDraft {
+function toDraft(question: EditorQuestion, language: Language): ContentDraft {
   const content = question.contents[language]
   const answers: Record<QuestionChoice, string> = { A: "", B: "", C: "", D: "" }
   QUESTION_CHOICES.forEach((choice) => {
@@ -563,18 +520,14 @@ function toDraft(
 }
 
 /** L'énoncé signalé, dans la langue de la partie (sinon la première langue figée). */
-function snapshotText(report: AdminQuestionReportView): string {
+function snapshotText(report: QuestionReport): string {
   const contents = report.snapshot.contents
   const played = contents[report.language]
   const fallback = Object.values(contents)[0]
   return played?.text ?? fallback?.text ?? "—"
 }
 
-function StatusBadge({
-  status,
-}: {
-  status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ARCHIVED"
-}) {
+function StatusBadge({ status }: { status: QuestionStatus }) {
   const tone =
     status === "APPROVED"
       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"

@@ -5,20 +5,12 @@ const dateTimeFormatter = new Intl.DateTimeFormat("fr-FR", {
   timeStyle: "medium",
 })
 
-const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" })
 
 export function formatDateTime(value?: string | null): string {
   if (!value) {
     return "—"
   }
   return dateTimeFormatter.format(new Date(value))
-}
-
-export function formatTime(value?: string | null): string {
-  if (!value) {
-    return "—"
-  }
-  return timeFormatter.format(new Date(value))
 }
 
 export function formatUptime(seconds?: number | null): string {

@@ -20,21 +20,23 @@ Lire : `../../AGENTS.md`, [`docs/frontend/`](../../docs/frontend/architecture.md
   refusé ». Ce n'est qu'un confort d'UX : chaque API revérifie le rôle.
 - **Deux clients HTTP** :
   - `lib/api-client.ts` → `joutio-console` (`VITE_API_URL`) ;
-  - `lib/bff-api.ts` → surfaces admin du BFF (`VITE_BFF_URL`, CORS du SDK).
-- **Catalogue du BFF** ([avenant du 2026-12-02 de l'ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md#avenant-du-2026-12-02--administration)),
-  par `@joutio/client` (cœur `core/catalog` seulement, version épinglée `0.7.0`, `.npmrc` GitHub Packages) et `lib/joutio.ts` :
-  - actions de modération = commandes `catalogCommand(nom)` envoyées par `sendCommand` (corps typés par le contrat) ;
-    création d'une question par `catalogCreation("create-question")` ; une édition n'envoie que les commandes de ce
-    qui a changé (`update-question-content` par langue, `update-question-correct-answer`, `update-question-image`) ;
-    un signalement de question se clôt par `resolve-question-report` ou `dismiss-question-report` ;
-  - lectures admin = lectures du catalogue `readCatalog(bffHttp, "admin-…", params)` (`GET /api/queries/admin-…`),
-    relues à l'ouverture et après chaque action ; paramètres et réponses typés par le contrat (`ReadParams`,
-    `ReadResult`), les listes sont des `SearchResponse` du SDK (`pageNumber`…). Seuls les médias et les contenus
-    illicites restent des routes REST (`lib/endpoints.ts`) ;
-  - dossier joueur : compte résumé par `accountOf` depuis les historiques de suspensions et de droits Premium ;
-  - pseudonymes, avatars et noms de sujets composés dans les hooks par `useProfiles` et `useTopics` (ressources
-    `profile` et `topic` lues une fois, sans temps réel) ;
-  - « clore les signalements ouverts » avec une action = une commande de résolution par signalement ouvert du dossier.
+  - `lib/bff-api.ts` → API admin du BFF (`VITE_BFF_URL`, CORS du SDK).
+- **API admin du BFF** ([admin](../../docs/api/admin.md), [ADR 0005](../../docs/backend/decisions/0005-ecrans-assembles-par-le-bff.md)),
+  typée par son contrat généré :
+  - `npm run contract` tire `openapi-admin.json` de la release du BFF épinglée (`package.json › joutio.bff`), ou
+    `-- --file <chemin>` d'un build local (`mvn test -Dtest=AdminApiContractTest`) ; il écrit `lib/contract.ts`
+    (openapi-typescript, commité, ignoré par ESLint et Prettier) ; `lib/admin-contract.ts` en tire `Schema<"Nom">` et
+    `ReadParams<"/api/admin/…">`. Aucun type d'API écrit à la main ;
+  - chemins dans `lib/endpoints.ts`, appels par `bffApi` ; corps envoyés vérifiés par `satisfies Schema<…>` ;
+  - écrans servis composés par le BFF (cartes des joueurs, nom français du sujet, droits en cours du compte) : la
+    console ne compose rien ; listes en `SearchResponse` du SDK (`pageNumber`…) ;
+  - suspension d'un compte en `durationHours`, Premium en `durationDays` (`null` : sans échéance) : identity fixe
+    l'échéance ;
+  - questions éditées par les actions de l'atelier (une par champ changé : contenu par langue, bonne réponse, image),
+    que theme ouvre au staff ; leurs signalements se clôturent tous ensemble (`PUT …/reports/closure`, résolus ou
+    ignorés) ; ceux d'un joueur un par un (« tout clôturer » = une résolution par signalement ouvert, relus à
+    l'instant) ;
+  - lectures relues à l'ouverture et après chaque action (invalidation TanStack Query).
 - Les badges de navigation (signalements ouverts, contenus à traiter) se relisent toutes les 60 s.
 
 ## Structure
@@ -43,12 +45,14 @@ Lire : `../../AGENTS.md`, [`docs/frontend/`](../../docs/frontend/architecture.md
 src/
   features/  auth, shell, dashboard, applications, processors, messages, scheduled, search, dlq,
              media, questions, content-moderation, user-moderation, users, audit
-             (chaque feature : hooks/ lib/ pages/ index.ts ; imports internes interdits par ESLint)
-  lib/       api-client, bff-api, joutio (catalogue du BFF), api, config, endpoints, metrics (Prometheus), query-keys,
-             session, format
+             (chaque feature : hooks/ lib/ pages/, et index.ts seulement si une autre feature la lit ; imports
+             internes interdits par ESLint)
+  lib/       api-client, bff-api, contract (généré) et admin-contract, api, config, endpoints, metrics (Prometheus),
+             query-keys, session, format
   routes/    AppRoutes (pages lazy derrière AdminGate + AppShell)
   shared/    DataState, Modal, PageHeader, Pagination, SegmentedTabs, StatCard, TimeSeriesChart, JsonViewer…
   components/ui/  primitives shadcn
+scripts/     contract.mjs (types de l'API admin du BFF)
 ```
 
 **Routes** :
@@ -86,6 +90,7 @@ src/
 ```bash
 npm install
 npm run dev          # http://localhost:5174
+npm run contract     # types de l'API admin du BFF (release épinglée, ou -- --file <openapi-admin.json>)
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 

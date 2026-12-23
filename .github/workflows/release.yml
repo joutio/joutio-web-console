@@ -18,7 +18,7 @@ jobs:
       service-name: joutio-web-console
       # API admin servie sur la MÊME origine (Ingress : /api/console → joutio-console).
       vite-api-url: https://console.joutio.com
-      # Surface admin média du BFF (cross-origin, CORS SDK) : /api/admin/media/**.
+      # Écrans et actions admin du BFF (cross-origin, CORS SDK) : /api/admin/**, actions des questions, dépôt d'image.
       vite-bff-url: https://api.joutio.com
       vite-oidc-authority: https://identity.joutio.com
       vite-oidc-client-id: console

@@ -37,21 +37,21 @@ import {
   useResolveUserReports,
   useRevokePremium,
   useSuspendUser,
-  useUserModerationDetail,
+  useUserModerationDossier,
 } from "../hooks/useUserModeration"
 import {
   PREMIUM_SOURCE_LABELS,
   USER_REPORT_REASON_LABELS,
-  type AdminUserAccountView,
+  type AdminUserDossier,
   USER_SUSPENSION_REASON_LABELS,
-  type AdminUserReportView,
+  type AdminUserReportItem,
   type UserReportResolution,
   type UserSuspensionReason,
 } from "../lib/user-moderation"
 
 export function UserModerationDetailPage() {
   const { userId = "" } = useParams<{ userId: string }>()
-  const detail = useUserModerationDetail(userId)
+  const detail = useUserModerationDossier(userId)
   const [suspendOpen, setSuspendOpen] = useState(false)
   const [reinstateOpen, setReinstateOpen] = useState(false)
   const [premiumOpen, setPremiumOpen] = useState(false)
@@ -68,10 +68,13 @@ export function UserModerationDetailPage() {
     return <EmptyState title="Joueur introuvable" />
   }
 
-  const { account, profile, reports } = detail.data
-  const name = profile?.pseudonym ?? account.email
+  const dossier = detail.data
+  const { account, profile, reports, currentSuspension, currentPremium } =
+    dossier
+  const suspended = account.status === "SUSPENDED"
+  const name = profile?.player.pseudonym ?? account.email
   const openReports = reports.filter(
-    (report) => report.status === "OPEN"
+    (item) => item.report.status === "OPEN"
   ).length
 
   return (
@@ -99,9 +102,9 @@ export function UserModerationDetailPage() {
               onClick={() => setPremiumOpen(true)}
             >
               <Crown className="size-4" />
-              {account.premium ? "Gérer Premium" : "Offrir Premium"}
+              {currentPremium ? "Gérer Premium" : "Offrir Premium"}
             </Button>
-            {account.suspended ? (
+            {suspended ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -139,7 +142,7 @@ export function UserModerationDetailPage() {
             <dl className="mt-3 space-y-2 text-sm">
               <Row label="Statut">
                 <StatusBadge
-                  suspended={account.suspended}
+                  suspended={suspended}
                   until={account.suspendedUntil}
                 />
               </Row>
@@ -149,41 +152,34 @@ export function UserModerationDetailPage() {
               </Row>
               <Row label="Créé le">{formatDateTime(account.createdAt)}</Row>
               <Row label="Premium">
-                <PremiumBadge account={account} />
+                <PremiumBadge dossier={dossier} />
               </Row>
-              {account.premiumSource ? (
+              {currentPremium ? (
                 <Row label="Origine Premium">
-                  {PREMIUM_SOURCE_LABELS[account.premiumSource]}
-                  {account.premiumGrantedBy
-                    ? ` · ${account.premiumGrantedBy}`
-                    : ""}
+                  {PREMIUM_SOURCE_LABELS[currentPremium.source]}
+                  {` · ${currentPremium.grantedBy}`}
                 </Row>
               ) : null}
-              {account.suspended ? (
+              {currentSuspension ? (
                 <>
                   <Row label="Motif">
-                    {account.suspensionReason
-                      ? USER_SUSPENSION_REASON_LABELS[account.suspensionReason]
-                      : "—"}
+                    {USER_SUSPENSION_REASON_LABELS[currentSuspension.reason]}
                   </Row>
                   <Row label="Échéance">
-                    {account.suspendedUntil
-                      ? formatDateTime(account.suspendedUntil)
+                    {currentSuspension.suspendedUntil
+                      ? formatDateTime(currentSuspension.suspendedUntil)
                       : "Définitive"}
                   </Row>
-                  <Row label="Suspendu par">{account.suspendedBy ?? "—"}</Row>
+                  <Row label="Suspendu par">
+                    {currentSuspension.suspendedBy}
+                  </Row>
                   <Row label="Note interne">
-                    {account.suspensionNote ?? "—"}
+                    {currentSuspension.note ?? "—"}
                   </Row>
                 </>
-              ) : account.reinstatedAt ? (
-                <>
-                  <Row label="Réactivé le">
-                    {formatDateTime(account.reinstatedAt)}
-                  </Row>
-                  <Row label="Réactivé par">{account.reinstatedBy ?? "—"}</Row>
-                </>
-              ) : null}
+              ) : (
+                <LastReinstatement suspensions={dossier.suspensions} />
+              )}
             </dl>
           </div>
 
@@ -191,7 +187,7 @@ export function UserModerationDetailPage() {
             <h2 className="text-sm font-semibold">Profil public</h2>
             {profile ? (
               <dl className="mt-3 space-y-2 text-sm">
-                <Row label="Pseudonyme">{profile.pseudonym ?? "—"}</Row>
+                <Row label="Pseudonyme">{profile.player.pseudonym}</Row>
                 <Row label="Bio">{profile.bio ?? "—"}</Row>
                 <Row label="Pays">{profile.country ?? "—"}</Row>
               </dl>
@@ -224,7 +220,7 @@ export function UserModerationDetailPage() {
       />
       {premiumOpen ? (
         <PremiumModal
-          account={account}
+          dossier={dossier}
           open
           onClose={() => setPremiumOpen(false)}
         />
@@ -239,7 +235,7 @@ function ReportsPanel({
   openReports,
 }: {
   userId: string
-  reports: AdminUserReportView[]
+  reports: AdminUserReportItem[]
   openReports: number
 }) {
   const resolve = useResolveUserReports(userId)
@@ -288,14 +284,14 @@ function ReportsPanel({
         <p className="text-sm text-muted-foreground">Aucun signalement.</p>
       ) : (
         <div className="space-y-3">
-          {reports.map((report) => (
+          {reports.map((item) => (
             <ReportCard
-              key={report.reportId}
-              report={report}
+              key={item.report.reportId}
+              item={item}
               pending={resolve.isPending}
               onResolve={(resolution) =>
                 resolve.mutate({
-                  report,
+                  report: item.report,
                   input: {
                     resolution,
                     note: note.trim() || undefined,
@@ -311,14 +307,15 @@ function ReportsPanel({
 }
 
 function ReportCard({
-  report,
+  item,
   pending,
   onResolve,
 }: {
-  report: AdminUserReportView
+  item: AdminUserReportItem
   pending: boolean
   onResolve: (resolution: UserReportResolution) => void
 }) {
+  const report = item.report
   return (
     <article className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -335,18 +332,16 @@ function ReportCard({
       <p className="mt-2 text-xs text-muted-foreground">
         Signalé par{" "}
         <span className="font-medium text-foreground">
-          {report.reporterPseudonym ?? report.reporterId}
+          {item.reporter?.pseudonym ?? report.reporterId}
         </span>
         {report.context === "GAME" && report.gameId
           ? ` · partie ${report.gameId}`
           : " · depuis le profil"}
       </p>
-      {report.snapshot ? (
-        <div className="mt-2 rounded-md bg-muted/50 p-2 text-xs">
-          <p className="font-medium">Au moment du signalement</p>
-          <p>{report.snapshot.pseudonym ?? "Pseudonyme inconnu"}</p>
-        </div>
-      ) : null}
+      <div className="mt-2 rounded-md bg-muted/50 p-2 text-xs">
+        <p className="font-medium">Pseudonyme au moment du signalement</p>
+        <p>{report.snapshot}</p>
+      </div>
       {report.comment ? (
         <p className="mt-2 text-sm whitespace-pre-wrap">{report.comment}</p>
       ) : null}
@@ -537,15 +532,12 @@ function SuspendUserModal({
       return
     }
     setError(null)
-    const durationHours = durationInfo.ms
-      ? Math.round(durationInfo.ms / 3_600_000)
-      : undefined
+    const durationHours = Math.round((durationInfo.ms ?? 0) / 3_600_000)
     suspend.mutate(
       {
         reason,
         note: note.trim() || undefined,
-        permanent,
-        durationHours,
+        durationHours: permanent ? null : durationHours,
         resolveOpenReports,
       },
       {
@@ -767,63 +759,77 @@ function ReinstateUserModal({
   )
 }
 
-function PremiumBadge({ account }: { account: AdminUserAccountView }) {
-  if (account.premium) {
+function PremiumBadge({ dossier }: { dossier: AdminUserDossier }) {
+  const premium = dossier.currentPremium
+  if (!premium) {
+    return <span className="text-muted-foreground">Non</span>
+  }
+  if (!dossier.premium) {
     return (
-      <Badge variant="outline">
-        <Crown className="size-3" />
-        {account.premiumUntil
-          ? `Jusqu'au ${formatDateTime(account.premiumUntil)}`
-          : "Sans échéance"}
-      </Badge>
+      <span className="text-muted-foreground">Neutralisé (suspension)</span>
     )
   }
-  if (account.premiumSource) {
-    return (
-      <span className="text-muted-foreground">
-        {account.suspended ? "Neutralisé (suspension)" : "Échu"}
-      </span>
-    )
-  }
-  return <span className="text-muted-foreground">Non</span>
+  return (
+    <Badge variant="outline">
+      <Crown className="size-3" />
+      {premium.premiumUntil
+        ? `Jusqu'au ${formatDateTime(premium.premiumUntil)}`
+        : "Sans échéance"}
+    </Badge>
+  )
 }
 
-/** Date `YYYY-MM-DD` (fin de journée locale) → ISO, ou `null` = sans échéance. */
-function premiumUntilIso(value: string): string | null {
-  if (!value) {
+/** La dernière réactivation, quand le compte n'est pas suspendu. */
+function LastReinstatement({
+  suspensions,
+}: {
+  suspensions: AdminUserDossier["suspensions"]
+}) {
+  const last = suspensions.at(-1)
+  if (!last?.reinstatedAt) {
     return null
   }
-  const date = new Date(`${value}T23:59:59`)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  return (
+    <>
+      <Row label="Réactivé le">{formatDateTime(last.reinstatedAt)}</Row>
+      <Row label="Réactivé par">{last.reinstatedBy ?? "—"}</Row>
+    </>
+  )
 }
 
+const PREMIUM_MAX_DAYS = 3650
+
 function PremiumModal({
-  account,
+  dossier,
   open,
   onClose,
 }: {
-  account: AdminUserAccountView
+  dossier: AdminUserDossier
   open: boolean
   onClose: () => void
 }) {
-  const grant = useGrantPremium(account.userId)
-  const revoke = useRevokePremium(account.userId)
-  const [until, setUntil] = useState(
-    account.premiumUntil ? account.premiumUntil.slice(0, 10) : ""
-  )
+  const userId = dossier.account.userId
+  const granted = dossier.currentPremium !== null
+  const grant = useGrantPremium(userId)
+  const revoke = useRevokePremium(userId)
+  const [days, setDays] = useState("")
   const pending = grant.isPending || revoke.isPending
-  const today = new Date().toISOString().slice(0, 10)
-  const invalid = until !== "" && until < today
+  const durationDays = days.trim() === "" ? null : Number(days)
+  const invalid =
+    durationDays !== null &&
+    (!Number.isInteger(durationDays) ||
+      durationDays < 1 ||
+      durationDays > PREMIUM_MAX_DAYS)
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={account.premium ? "Gérer Premium" : "Offrir Premium"}
-      description="Attribution manuelle (support, testeurs). Le droit est actif en quelques secondes, sans reconnexion du joueur."
+      title={granted ? "Gérer Premium" : "Offrir Premium"}
+      description="Attribution manuelle (support, testeurs). Le droit court à partir de maintenant ; il est actif en quelques secondes, sans reconnexion du joueur."
       footer={
         <>
-          {account.premium ? (
+          {granted ? (
             <Button
               variant="destructive"
               className="mr-auto"
@@ -837,40 +843,36 @@ function PremiumModal({
             Annuler
           </Button>
           <Button
-            onClick={() =>
-              grant.mutate(premiumUntilIso(until), { onSuccess: onClose })
-            }
+            onClick={() => grant.mutate(durationDays, { onSuccess: onClose })}
             disabled={pending || invalid}
           >
             {grant.isPending
               ? "Enregistrement…"
-              : account.premium
-                ? "Mettre à jour"
+              : granted
+                ? "Remplacer le droit"
                 : "Offrir Premium"}
           </Button>
         </>
       }
     >
       <div className="space-y-1">
-        <label
-          className="text-xs text-muted-foreground"
-          htmlFor="premium-until"
-        >
-          Échéance (vide = sans échéance)
+        <label className="text-xs text-muted-foreground" htmlFor="premium-days">
+          Durée en jours (vide = sans échéance)
         </label>
         <Input
-          id="premium-until"
-          type="date"
-          min={today}
-          value={until}
-          onChange={(event) => setUntil(event.target.value)}
+          id="premium-days"
+          type="number"
+          min={1}
+          max={PREMIUM_MAX_DAYS}
+          value={days}
+          onChange={(event) => setDays(event.target.value)}
         />
         {invalid ? (
           <p className="text-xs text-destructive">
-            L'échéance doit être dans le futur.
+            Un nombre entier de jours, de 1 à {PREMIUM_MAX_DAYS}.
           </p>
         ) : null}
-        {account.suspended ? (
+        {dossier.account.status === "SUSPENDED" ? (
           <p className="text-xs text-muted-foreground">
             Compte suspendu : le droit sera enregistré mais neutralisé jusqu'à
             la réactivation.

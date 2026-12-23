@@ -1,5 +1,5 @@
 /**
- * Contrats transverses de la console : erreur HTTP. Les pages du BFF sont les `SearchResponse` de `@joutio/client`.
+ * Contrats transverses de la console : erreur HTTP. Les corps et réponses du BFF sont typés par son contrat (`lib/contract.ts`).
  */
 
 export interface ApiError {

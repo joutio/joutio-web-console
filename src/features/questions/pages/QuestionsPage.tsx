@@ -33,8 +33,8 @@ import {
   useQuestionTopics,
 } from "../hooks/useQuestions"
 import type {
-  AdminQuestionSummaryView,
-  AdminQuestionView,
+  AdminQuestionRow,
+  AdminTopicOption,
   QuestionChoice,
   QuestionDifficulty,
   QuestionReportQueue,
@@ -45,6 +45,7 @@ import type {
 type Tab = "reports" | "catalogue"
 
 const ALL = "__all__"
+const SUSPENDED_ONLY = "suspended"
 
 export function QuestionsPage() {
   const [tab, setTab] = useState<Tab>("reports")
@@ -117,9 +118,9 @@ function ReportedQuestionsTab() {
   const [sort, setSort] = useState<QuestionReportSort>("RECENT_REPORT")
   const [page, setPage] = useState(0)
   const queue = useQuestionQueue({
-    status,
+    queue: status,
     topicId: topicId === ALL ? undefined : topicId,
-    suspended: suspended === ALL ? undefined : suspended === "true",
+    suspendedOnly: suspended === SUSPENDED_ONLY || undefined,
     sort,
     page,
     size: 20,
@@ -168,8 +169,7 @@ function ReportedQuestionsTab() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>Toutes</SelectItem>
-              <SelectItem value="true">Suspendues</SelectItem>
-              <SelectItem value="false">Non suspendues</SelectItem>
+              <SelectItem value={SUSPENDED_ONLY}>Suspendues</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -207,12 +207,12 @@ function ReportedQuestionsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {queue.data?.content.map((question) => (
+              {queue.data?.content.map((row) => (
                 <ReportSummaryRow
-                  key={question.questionId}
-                  question={question}
+                  key={row.question.questionId}
+                  row={row}
                   onOpen={() =>
-                    void navigate(`/questions/${question.questionId}`)
+                    void navigate(`/questions/${row.question.questionId}`)
                   }
                 />
               ))}
@@ -230,12 +230,13 @@ function ReportedQuestionsTab() {
 }
 
 function ReportSummaryRow({
-  question,
+  row,
   onOpen,
 }: {
-  question: AdminQuestionSummaryView
+  row: AdminQuestionRow
   onOpen: () => void
 }) {
+  const question = row.question
   return (
     <tr>
       <td className="max-w-[420px] px-4 py-2">
@@ -252,12 +253,12 @@ function ReportSummaryRow({
             </span>
           )}
           <span className="truncate">
-            {question.texts.fr ?? question.texts.en ?? "—"}
+            {question.contents.fr?.text ?? question.contents.en?.text ?? "—"}
           </span>
         </div>
       </td>
       <td className="px-4 py-2 text-muted-foreground">
-        {question.topic.names.fr ?? question.topic.topicId}
+        {row.topicName ?? question.topicId}
       </td>
       <td className="px-4 py-2">
         <div className="flex flex-wrap gap-1">
@@ -418,12 +419,12 @@ function QuestionCatalogueTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {list.data?.content.map((question) => (
+              {list.data?.content.map((row) => (
                 <CatalogueRow
-                  key={question.questionId}
-                  question={question}
+                  key={row.question.questionId}
+                  row={row}
                   onOpen={() =>
-                    void navigate(`/questions/${question.questionId}`)
+                    void navigate(`/questions/${row.question.questionId}`)
                   }
                 />
               ))}
@@ -450,12 +451,13 @@ function QuestionCatalogueTab() {
 }
 
 function CatalogueRow({
-  question,
+  row,
   onOpen,
 }: {
-  question: AdminQuestionView
+  row: AdminQuestionRow
   onOpen: () => void
 }) {
+  const question = row.question
   const french = question.contents.fr
   return (
     <tr>
@@ -476,7 +478,7 @@ function CatalogueRow({
         </div>
       </td>
       <td className="px-4 py-2 text-muted-foreground">
-        {question.topic.names.fr ?? question.topic.topicId}
+        {row.topicName ?? question.topicId}
       </td>
       <td className="px-4 py-2">
         <div className="flex flex-wrap gap-1">
@@ -513,7 +515,7 @@ function TopicSelect({
   onChange,
 }: {
   value: string
-  topics: { topicId: string; names: Partial<Record<"fr" | "en", string>> }[]
+  topics: AdminTopicOption[]
   onChange: (value: string) => void
 }) {
   return (
@@ -613,9 +615,7 @@ function CreateQuestionModal({
           {
             language: "fr",
             text,
-            answers: (["A", "B", "C", "D"] as QuestionChoice[]).map(
-              (choice) => ({ choice, text: answers[choice] })
-            ),
+            answers,
           },
         ],
         correctAnswer,

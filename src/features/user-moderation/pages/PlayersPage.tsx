@@ -31,9 +31,7 @@ import {
 } from "../hooks/useUserModeration"
 import type {
   AccountStatus,
-  AdminReportedUserSummaryView,
-  AdminUserCatalogueView,
-  AdminUserSearchResultView,
+  AdminUserRow,
   UserReportQueue,
   UserReportSort,
 } from "../lib/user-moderation"
@@ -41,6 +39,7 @@ import type {
 type Tab = "reports" | "catalogue"
 
 const ALL = "__all__"
+const SUSPENDED_ONLY = "suspended"
 const PAGE_SIZE = 20
 
 export function PlayersPage() {
@@ -125,7 +124,7 @@ function ReportedUsersTab() {
           ) : searchQuery.data && searchQuery.data.length > 0 ? (
             <ul className="divide-y divide-border rounded-md border border-border">
               {searchQuery.data.map((result) => (
-                <SearchResultRow key={result.userId} result={result} />
+                <SearchResultRow key={result.account.userId} row={result} />
               ))}
             </ul>
           ) : (
@@ -243,7 +242,7 @@ function UserCatalogueTab() {
               </thead>
               <tbody className="divide-y divide-border">
                 {catalogue.data.content.map((user) => (
-                  <UserCatalogueRow key={user.userId} user={user} />
+                  <UserCatalogueRow key={user.account.userId} row={user} />
                 ))}
               </tbody>
             </table>
@@ -259,49 +258,48 @@ function UserCatalogueTab() {
   )
 }
 
-function UserCatalogueRow({ user }: { user: AdminUserCatalogueView }) {
+function UserCatalogueRow({ row }: { row: AdminUserRow }) {
+  const { account, player } = row
+  const suspended = account.status === "SUSPENDED"
   return (
     <tr>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">
-          <Initials name={user.pseudonym ?? user.email} />
+          <Initials name={player?.pseudonym ?? account.email} />
           <span className="font-medium">
-            {user.pseudonym ?? "Sans pseudonyme"}
+            {player?.pseudonym ?? "Sans pseudonyme"}
           </span>
-          {user.protectedAccount ? (
+          {account.protectedAccount ? (
             <Badge variant="outline">Protégé</Badge>
           ) : null}
         </div>
       </td>
-      <td className="px-4 py-2 text-muted-foreground">{user.email}</td>
+      <td className="px-4 py-2 text-muted-foreground">{account.email}</td>
       <td className="px-4 py-2">
-        <UserStatusBadge
-          suspended={user.suspended}
-          until={user.suspendedUntil}
-        />
+        <UserStatusBadge suspended={suspended} until={account.suspendedUntil} />
       </td>
       <td className="px-4 py-2 whitespace-nowrap">
-        {user.totalReports === 0 ? (
+        {account.totalReports === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <Badge variant="outline">
             <Flag className="size-3" />
-            {user.openReports} ouvert(s) / {user.totalReports}
+            {account.openReports} ouvert(s) / {account.totalReports}
           </Badge>
         )}
       </td>
       <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
-        {user.lastReportedAt ? formatDateTime(user.lastReportedAt) : "—"}
+        {account.lastReportedAt ? formatDateTime(account.lastReportedAt) : "—"}
       </td>
       <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
-        {formatDateTime(user.createdAt)}
+        {formatDateTime(account.createdAt)}
       </td>
       <td className="px-4 py-2 text-right">
         <Button
           size="sm"
           variant="outline"
           nativeButton={false}
-          render={<Link to={`/user-reports/${user.userId}`} />}
+          render={<Link to={`/user-reports/${account.userId}`} />}
         >
           Ouvrir
         </Button>
@@ -310,28 +308,29 @@ function UserCatalogueRow({ user }: { user: AdminUserCatalogueView }) {
   )
 }
 
-function SearchResultRow({ result }: { result: AdminUserSearchResultView }) {
+function SearchResultRow({ row }: { row: AdminUserRow }) {
+  const { account, player } = row
+  const suspended = account.status === "SUSPENDED"
   const navigate = useNavigate()
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      <Initials name={result.pseudonym ?? result.email} />
+      <Initials name={player?.pseudonym ?? account.email} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
-          {result.pseudonym ?? "Sans pseudonyme"}
+          {player?.pseudonym ?? "Sans pseudonyme"}
         </p>
-        <p className="truncate text-xs text-muted-foreground">{result.email}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {account.email}
+        </p>
       </div>
-      <UserStatusBadge
-        suspended={result.suspended}
-        until={result.suspendedUntil}
-      />
-      {result.protectedAccount ? (
+      <UserStatusBadge suspended={suspended} until={account.suspendedUntil} />
+      {account.protectedAccount ? (
         <Badge variant="outline">Protégé</Badge>
       ) : (
         <Button
           size="sm"
           variant="outline"
-          onClick={() => void navigate(`/user-reports/${result.userId}`)}
+          onClick={() => void navigate(`/user-reports/${account.userId}`)}
         >
           Ouvrir
         </Button>
@@ -346,8 +345,8 @@ function ReportedUsersQueue() {
   const [sort, setSort] = useState<UserReportSort>("RECENT_REPORT")
   const [page, setPage] = useState(0)
   const queue = useReportedUserQueue({
-    status,
-    suspended: suspended === ALL ? undefined : suspended === "true",
+    queue: status,
+    suspendedOnly: suspended === SUSPENDED_ONLY || undefined,
     sort,
     page,
     size: PAGE_SIZE,
@@ -386,8 +385,7 @@ function ReportedUsersQueue() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>Tous</SelectItem>
-              <SelectItem value="true">Suspendus</SelectItem>
-              <SelectItem value="false">Actifs</SelectItem>
+              <SelectItem value={SUSPENDED_ONLY}>Suspendus</SelectItem>
             </SelectContent>
           </Select>
         </FilterField>
@@ -435,7 +433,7 @@ function ReportedUsersQueue() {
               </thead>
               <tbody className="divide-y divide-border">
                 {queue.data.content.map((row) => (
-                  <ReportedUserRow key={row.userId} row={row} />
+                  <ReportedUserRow key={row.account.userId} row={row} />
                 ))}
               </tbody>
             </table>
@@ -451,36 +449,38 @@ function ReportedUsersQueue() {
   )
 }
 
-function ReportedUserRow({ row }: { row: AdminReportedUserSummaryView }) {
+function ReportedUserRow({ row }: { row: AdminUserRow }) {
+  const { account, player } = row
+  const suspended = account.status === "SUSPENDED"
   return (
     <tr>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">
-          <Initials name={row.pseudonym ?? row.userId} />
+          <Initials name={player?.pseudonym ?? account.userId} />
           <span className="font-medium">
-            {row.pseudonym ?? "Sans pseudonyme"}
+            {player?.pseudonym ?? "Sans pseudonyme"}
           </span>
         </div>
       </td>
-      <td className="px-4 py-2 text-muted-foreground">{row.email ?? "—"}</td>
+      <td className="px-4 py-2 text-muted-foreground">{account.email}</td>
       <td className="px-4 py-2">
-        <UserStatusBadge suspended={row.suspended} until={row.suspendedUntil} />
+        <UserStatusBadge suspended={suspended} until={account.suspendedUntil} />
       </td>
       <td className="px-4 py-2">
         <Badge variant="secondary">
           <Flag className="size-3" />
-          {row.openReports} / {row.totalReports}
+          {account.openReports} / {account.totalReports}
         </Badge>
       </td>
       <td className="px-4 py-2 text-muted-foreground">
-        {row.lastReportedAt ? formatDateTime(row.lastReportedAt) : "—"}
+        {account.lastReportedAt ? formatDateTime(account.lastReportedAt) : "—"}
       </td>
       <td className="px-4 py-2 text-right">
         <Button
           size="sm"
           variant="outline"
           nativeButton={false}
-          render={<Link to={`/user-reports/${row.userId}`} />}
+          render={<Link to={`/user-reports/${account.userId}`} />}
         >
           Traiter
         </Button>
@@ -489,7 +489,7 @@ function ReportedUserRow({ row }: { row: AdminReportedUserSummaryView }) {
   )
 }
 
-export function UserStatusBadge({
+function UserStatusBadge({
   suspended,
   until,
 }: {
@@ -510,7 +510,7 @@ export function UserStatusBadge({
   )
 }
 
-export function Initials({ name }: { name: string }) {
+function Initials({ name }: { name: string }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)

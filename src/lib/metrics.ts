@@ -47,36 +47,6 @@ export function seriesToChart(
   return { data, series: [...names] }
 }
 
-/** Somme des derniers échantillons d'un résultat (utile pour les compteurs/jauges). */
-export function latestTotal(result: PrometheusResult | undefined): number | null {
-  if (!result?.series?.length) {
-    return null
-  }
-  let total = 0
-  let found = false
-  for (const series of result.series) {
-    const last = series.samples.at(-1)
-    if (last && Number.isFinite(last.value)) {
-      total += last.value
-      found = true
-    }
-  }
-  return found ? total : null
-}
-
-/** Valeur d'une série identifiée par un label (ex. `result="failure"`). */
-export function valueFor(
-  result: PrometheusResult | undefined,
-  labelKey: string,
-  labelValue: string,
-): number | null {
-  const series = result?.series.find(
-    (entry) => entry.metric[labelKey] === labelValue,
-  )
-  const last = series?.samples.at(-1)
-  return last && Number.isFinite(last.value) ? last.value : null
-}
-
 export function formatNumber(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return "—"

@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // `src/lib/contract.ts` est généré (`npm run contract`).
+  globalIgnores(['dist', 'src/lib/contract.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
