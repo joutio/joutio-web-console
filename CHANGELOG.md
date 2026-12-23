@@ -1,3 +1,16 @@
+## [0.3.0](https://github.com/joutio/joutio-web-console/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* requires the BFF 0.14.0 admin API.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SY4koa9iWd37JKs7uutTNQ
+
+### Features
+
+* read the BFF admin screens and actions typed from its OpenAPI ([c8a6c77](https://github.com/joutio/joutio-web-console/commit/c8a6c775d9f145c00a9466702bef9c986928eb86))
+
 ## [0.2.0](https://github.com/joutio/joutio-web-console/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 ### Features
