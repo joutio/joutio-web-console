@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/joutio/joutio-web-console/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* administer joutio-app through its admin screens and actions
+
+### Features
+
+* administer joutio-app through its admin screens and actions ([a6696ea](https://github.com/joutio/joutio-web-console/commit/a6696ea66b4699ec92dbed5f81fe30903d3b21b7))
+
 ## [0.3.0](https://github.com/joutio/joutio-web-console/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
