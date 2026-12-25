@@ -12,8 +12,8 @@ import {
 } from "../stores/useSessionStore"
 
 /**
- * Garde des routes d'exploitation : session valide **et** `ROLE_ADMIN` (claim `roles` du JWT
- * `joutio-identity`). L'API `joutio-console` re-vérifie le rôle côté serveur.
+ * Garde des routes d'administration : session valide **et** `ROLE_ADMIN` (claim `roles` du JWT). `joutio-app` re-vérifie
+ * le rôle côté serveur.
  */
 export function AdminGate() {
   const status = useSessionStatus()

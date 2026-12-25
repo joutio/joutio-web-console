@@ -1,21 +1,11 @@
 import { NavLink, Outlet } from "react-router-dom"
 import {
-  Activity,
   BookMarked,
   Flag,
-  CalendarClock,
-  Gauge,
   Images,
-  Inbox,
-  LayoutList,
   LogOut,
   MessageSquareWarning,
-  MessagesSquare,
-  ScrollText,
-  Search,
   ServerCog,
-  Terminal,
-  Users,
   UsersRound,
   type LucideIcon,
 } from "lucide-react"
@@ -23,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { redirectToLogout, useSessionProfile } from "@/features/auth"
-import { useConsoleVersion } from "@/features/dashboard"
 import { useContentNoticeSummary } from "@/features/content-moderation"
 import { useQuestionSummary } from "@/features/questions"
 import { useUserModerationSummary } from "@/features/user-moderation"
@@ -36,26 +25,15 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: "/", label: "Dashboard", icon: Gauge },
-  { to: "/applications", label: "Applications", icon: LayoutList },
-  { to: "/processors", label: "Processors", icon: Activity },
-  { to: "/commands", label: "Commandes", icon: Terminal },
-  { to: "/queries", label: "Queries", icon: MessagesSquare },
-  { to: "/scheduled-events", label: "Scheduled", icon: CalendarClock },
-  { to: "/search", label: "Recherche", icon: Search },
-  { to: "/dlq", label: "Dead Letters", icon: Inbox },
-  { to: "/media", label: "Médias", icon: Images },
   { to: "/questions", label: "Questions", icon: MessageSquareWarning },
   { to: "/topics", label: "Sujets", icon: BookMarked },
   { to: "/content-notices", label: "Notifications", icon: Flag },
   { to: "/user-reports", label: "Joueurs", icon: UsersRound },
-  { to: "/users", label: "Utilisateurs", icon: Users },
-  { to: "/audit", label: "Audit", icon: ScrollText },
+  { to: "/media", label: "Médias", icon: Images },
 ]
 
 export function AppShell() {
   const profile = useSessionProfile()
-  const consoleVersion = useConsoleVersion()
   const questionSummary = useQuestionSummary()
   const userModerationSummary = useUserModerationSummary()
   const openReports = questionSummary.data?.openReports ?? 0
@@ -75,7 +53,6 @@ export function AppShell() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
                   "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
@@ -104,8 +81,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="border-t border-border p-3 text-xs text-muted-foreground">
-          joutio-web-console {__APP_VERSION__} · joutio-console{" "}
-          {consoleVersion.data?.version ?? "—"}
+          joutio-web-console {__APP_VERSION__}
         </div>
       </aside>
 
@@ -116,7 +92,6 @@ export function AppShell() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === "/"}
                 aria-label={item.label}
                 className={({ isActive }) =>
                   cn(
@@ -139,7 +114,7 @@ export function AppShell() {
             ))}
           </nav>
           <div className="hidden text-sm text-muted-foreground md:block">
-            Exploitation des applications Axon — processors, DLQ, replay et audit.
+            Modération et médias de Joutio.
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">

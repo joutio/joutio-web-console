@@ -1,7 +1,6 @@
 import { z } from "zod"
 
 const envSchema = z.object({
-  apiUrl: z.string().url().default("http://localhost:8094"),
   bffUrl: z.string().url().default("http://localhost:8092"),
   oidcAuthority: z.string().url().default("http://localhost:8085"),
   oidcClientId: z.string().min(1).default("console"),
@@ -13,7 +12,6 @@ const envSchema = z.object({
 })
 
 const parsed = envSchema.parse({
-  apiUrl: import.meta.env.VITE_API_URL,
   bffUrl: import.meta.env.VITE_BFF_URL,
   oidcAuthority: import.meta.env.VITE_OIDC_AUTHORITY,
   oidcClientId: import.meta.env.VITE_OIDC_CLIENT_ID,

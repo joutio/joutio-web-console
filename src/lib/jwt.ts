@@ -1,6 +1,6 @@
 /**
  * Décodage local du JWT d'accès (payload uniquement, jamais de vérification de signature :
- * l'autorisation réelle est portée par l'API `joutio-console` qui exige `ROLE_ADMIN`).
+ * l'autorisation réelle est portée par `joutio-app`, qui exige un compte staff).
  */
 export interface SessionProfile {
   sub?: string

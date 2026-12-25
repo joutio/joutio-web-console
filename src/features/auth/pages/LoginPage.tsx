@@ -27,8 +27,7 @@ export function LoginPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Console d'exploitation Axon : événements, processors, dead-letter queues et
-            replay. Accès réservé aux administrateurs.
+            Modération et médias de Joutio. Accès réservé aux administrateurs.
           </p>
           {status === "authenticated" && !isAdmin ? (
             <p className="text-sm text-destructive">

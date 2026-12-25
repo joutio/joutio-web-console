@@ -5,9 +5,8 @@ import { config } from "@/lib/config"
 import { sessionGateway } from "@/lib/session"
 
 /**
- * Client de la surface admin du BFF (`/api/admin/media`, `ROLE_ADMIN`) — second client HTTP de
- * la console (le premier cible `joutio-console`). Même session OIDC, même purge sur 401 ;
- * toasts d'erreur globaux sauf 401/404/408 (gérés localement par les écrans).
+ * Client de la surface admin de `joutio-app` (`/api/admin/**`, `ROLE_ADMIN`) : seul client HTTP de la console. Purge de
+ * session sur 401 ; toasts d'erreur globaux sauf 401/404/408 (gérés localement par les écrans).
  */
 export const bffApi = createApiClient({
   baseUrl: config.bffUrl,
